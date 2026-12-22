@@ -49,3 +49,11 @@ test("respects a custom limit", () => {
     "normal",
   );
 });
+
+test("Codex at the limit in any window, or already refused, is said beside the decision", () => {
+  const decide = (codex) => decideByQuota({ claude: null, gemini: { session: 80, week: 0 }, codex });
+  assert.equal(decide({ windows: [{ name: "30d", used: 79 }], reached: false }), "gemini-at-limit");
+  assert.equal(decide({ windows: [{ name: "5h", used: 1 }, { name: "7d", used: 80 }], reached: false }), "gemini-at-limit+codex-at-limit");
+  assert.equal(decide({ windows: [], reached: true }), "gemini-at-limit+codex-at-limit");
+  assert.equal(decide(null), "gemini-at-limit");
+});

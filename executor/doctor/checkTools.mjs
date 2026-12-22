@@ -1,7 +1,7 @@
 // Whether what the executor calls is installed and logged in. Each check says how to fix what is missing. Nothing is spent.
 import { readAgyQuota } from "../../standards/agyQuota.mjs";
 import { findOpencode } from "../adapters/opencode/findOpencode.mjs";
-import { runTool } from "./runTool.mjs";
+import { runTool } from "../adapters/shared/runTool.mjs";
 
 const MIN_NODE_MAJOR = 22;
 
@@ -9,7 +9,7 @@ const MIN_NODE_MAJOR = 22;
 
 /** @param {{ run?: typeof runTool, locateOpencode?: typeof findOpencode, nodeVersion?: string }} [tools] @returns {Promise<Check[]>} */
 export function checkTools({ run = runTool, locateOpencode = findOpencode, nodeVersion = process.versions.node } = {}) {
-  return Promise.all([checkNode(nodeVersion), checkGit(run), checkClaude(run), checkGemini(run), checkOpencode(locateOpencode)]);
+  return Promise.all([checkNode(nodeVersion), checkGit(run), checkClaude(run), checkGemini(run), checkOpencode(locateOpencode), checkCodex(run)]);
 }
 
 const firstLine = (text) => text.trim().split(/\r?\n/)[0];
@@ -43,6 +43,13 @@ async function checkGemini(run) {
 function checkOpencode(locate) {
   const found = locate();
   return { name: "OpenCode", status: found ? "ok" : "warning", detail: found ? "installed" : "not installed; explore stays only with Gemini" };
+}
+
+async function checkCodex(run) {
+  const [version, login] = await Promise.all([run("codex", ["--version"]), run("codex", ["login", "status"])]);
+  if (!version.found) return { name: "Codex", status: "warning", detail: "not installed; Claude takes over from Gemini at its limit" };
+  if (!login.ok) return { name: "Codex", status: "warning", detail: `${firstLine(version.stdout)}, not logged in; run codex login` };
+  return { name: "Codex", status: "ok", detail: `${firstLine(version.stdout)}, logged in` };
 }
 
 function parse(text) {

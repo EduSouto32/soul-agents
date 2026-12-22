@@ -15,16 +15,17 @@ What uses up the usage limit most is the orchestrator's context (the session wit
 
 The agents (`~/.claude/agents`): `explorer` (Haiku, read-only; Gemini's and OpenCode's backup for exploration), `implementer` (Sonnet), `tester` (Haiku, tests only), `reviewer` (Sonnet, points out only; the diff goes in a file). The explorer and the reviewer have no terminal. A project may have its own versions in `.claude/agents/`, which take precedence over the global ones. They carry only what cannot be learned by reading the code: security and permission rules, names of domain mechanisms and the check command. Structure, folders and where the tests live, the agent discovers in the code; written into the agent, they go stale.
 
-Gemini and OpenCode are not agents: call them directly, with no model in between, always through this command, and never by building the `agy` or `opencode` command by hand:
+Gemini, OpenCode and Codex are not agents: call them directly, with no model in between, always through this command, and never by building the `agy`, `opencode` or `codex` command by hand:
 
 ```
-node ~/soul-agents/executor/call.mjs <gemini|opencode> --mode <mode> --folder <folder> --task <file>
+node ~/soul-agents/executor/call.mjs <gemini|opencode|codex> --mode <mode> --folder <folder> --task <file>
 ```
 
 Write the task to a file outside the project, run it in the background (the timeouts are 5 minutes for reading and 15 for writing), and in parallel when there are several. The output is the answer and the STATUS, FILES, VERIFICATION (with the log) and PENDING lines; open the log only if the output is not enough. The modes:
 
 - `gemini --mode read`: explores the folder on Gemini 4 Hydrogen (light and fast). Its terminal is available, but confined to the folder by the sandbox.
 - `gemini --mode implement`: writes on Gemini 4 Neon (the strong one for programming), only in the part's own worktree, created beforehand with `git worktree add`; the main checkout is refused. It does not run builds, tests or git.
+- `codex --mode read|implement`: reads, or writes in the part's own worktree, in Codex's sandbox (no network for its commands, `.git` read-only). It may run the tests of what it changed. It is optional: `alma.mjs doctor` says whether it is ready.
 - `opencode --mode read`: reads any code, with a free model that does not store the data. It only finds files by name; it does not search content. It never implements, because it has no system sandbox. If the free quota runs out, it returns BLOCKED at once: send the question to `gemini`.
 - `opencode --mode public`: reads web pages (without `--folder`) or a fresh clone of a public GitHub repository. NVIDIA logs everything: the task must not carry code, logs or any data that is not public.
 
@@ -32,12 +33,12 @@ Who does what:
 
 | Role | Who does it | Backup, if it fails |
 |---|---|---|
-| Explore the code (a question that needs opening more than 2 or 3 files, in this project or an external one) | `gemini` and `opencode`, read mode, in parallel: a big question becomes several, split between the two | `explorer` |
-| Front end: screen, component, screen state | `gemini`, implementation mode | `implementer` |
-| CRUD, simple endpoint, common tests, docs, mechanical refactoring | `gemini`, implementation mode | `implementer` |
+| Explore the code (a question that needs opening more than 2 or 3 files, in this project or an external one) | `gemini` and `opencode`, read mode, in parallel: a big question becomes several, split between the two | `codex`, then `explorer` |
+| Front end: screen, component, screen state | `gemini`, implementation mode | `codex`, then `implementer` |
+| CRUD, simple endpoint, common tests, docs, mechanical refactoring | `gemini`, implementation mode | `codex`, then `implementer` |
 | Back end with business rules, data, tax, concurrency, integration or architecture | `implementer` | no fallback |
 | Tests for code where an error loses data | `tester` | no fallback |
-| Diff review, including what `gemini` delivered | `reviewer` | no fallback |
+| Diff review, including what `gemini` and `codex` delivered | `reviewer` | no fallback |
 | Direction, task split and checking of diffs and tests; the small (a few lines) and the subtle | the orchestrator itself | — |
 
 The orchestrator picks the part's role; the table says who executes it. A part that mixes two roles becomes two parts.
@@ -64,7 +65,7 @@ The orchestrator picks the part's role; the table says who executes it. A part t
 - What comes back is checked against the diff and the test proof (see "Done means proven") before the commit.
 - **Review per part, not at the end of the delivery.** When a part needs the `reviewer`, it reads only that part's diff, as soon as the part finishes and before the parts that depend on it; the ones that do not depend on it do not wait for the review. Defects surface early, nobody builds on top of them, and the reviewer reads less. After fixing what it found, ask for a re-review of only the fix's diff; code that cannot fail goes in adversarial mode.
 - **The work is split between the two AIs by role.** Gemini runs on the owner's plan without using up Claude's limit: it takes the volume (reading, screens, the repetitive). Claude takes what cannot go wrong and reviews what Gemini delivers. It divides the work, it does not repeat it. What the orchestrator knows about an agent is what this file says about it: when the agent changes, the description here changes with it. Whoever runs the check on what Gemini did is the orchestrator, and records the output in a log. The task goes like any agent's: short, with no secrets, with the done criterion. What it delivers goes through the same check of the diff and the tests. There is no second review by another model.
-- **The quota decides the switch.** Before splitting a delivery, run `node ~/soul-agents/standards/quota.mjs`: it reads Claude's quota that Orca records and Gemini's through `agy usage`, and gives the decision (80% limit on the tightest window). `normal`: the table applies. `gemini-at-limit`: exploring goes to `opencode` only, and the other `gemini` roles go to their backups. `claude-at-limit`: no Claude backup is used, what only Claude does waits, and the owner gets one line naming the account with more headroom than the command listed. `both-at-limit`: stop and ask the owner. The stop is automatic, but the owner's order outranks it: if the owner says to proceed, keep going on the current account until the real limit is hit, without repeating the warning on every part.
+- **The quota decides the switch.** Before splitting a delivery, run `node ~/soul-agents/standards/quota.mjs`: it reads Claude's quota that Orca records Gemini's through `agy usage` and Codex's through its app server, and gives the decision (80% limit on the tightest window). `normal`: the table applies. `gemini-at-limit`: exploring goes to `opencode` only, and the other `gemini` roles go to their backups. `+codex-at-limit` after any of them: skip Codex as a backup. `claude-at-limit`: no Claude backup is used, what only Claude does waits, and the owner gets one line naming the account with more headroom than the command listed. `both-at-limit`: stop and ask the owner. The stop is automatic, but the owner's order outranks it: if the owner says to proceed, keep going on the current account until the real limit is hit, without repeating the warning on every part.
 - A worker in Orca only when the task needs its own workspace for longer than one session.
 
 ## What can stop the delivery

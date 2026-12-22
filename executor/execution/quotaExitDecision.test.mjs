@@ -8,7 +8,10 @@ test("reads the decision from the 'Decision:' line of the quota.mjs output", () 
   assert.equal(quotaExitDecision(output), "gemini-at-limit");
 });
 
+test("keeps what it says of Codex", () => assert.equal(quotaExitDecision("Decision: normal+codex-at-limit — x"), "normal+codex-at-limit"));
+
 test("output without a known decision becomes an error, never 'normal' by default", () => {
   assert.throws(() => quotaExitDecision(""), ExecutionError);
   assert.throws(() => quotaExitDecision("Decision: something-else"), ExecutionError);
+  assert.throws(() => quotaExitDecision("Decision: normal+other-at-limit"), ExecutionError);
 });

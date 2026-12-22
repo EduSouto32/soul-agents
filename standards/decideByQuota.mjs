@@ -7,18 +7,23 @@ export function worstWindow(quota) {
   return values.length > 0 ? Math.max(...values) : null;
 }
 
+const reachesLimit = (codex, limit) => Boolean(codex) && (codex.reached || codex.windows.some(({ used }) => used >= limit));
+
 /**
- * Evaluates Claude and Gemini against the percentage limit (default: 80%).
+ * Evaluates Claude, Gemini and Codex against the percentage limit (default: 80%).
  * Unknown quota (null) does not count as at the limit.
  *
  * @param {{
  *   claude: { session: number | null, week: number | null } | null | undefined,
  *   gemini: { session: number | null, week: number | null } | null | undefined,
+ *   codex?: import("./codexQuota.mjs").CodexQuota | null,
  *   limit?: number
  * }} input
- * @returns {"normal" | "gemini-at-limit" | "claude-at-limit" | "both-at-limit"}
+ * @returns {string} "normal", "gemini-at-limit", "claude-at-limit" or "both-at-limit", followed by "+codex-at-limit" when it is too
  */
-export function decideByQuota({ claude, gemini, limit = 80 }) {
+export const decideByQuota = ({ claude, gemini, codex = null, limit = 80 }) => `${decideClaudeAndGemini(claude, gemini, limit)}${reachesLimit(codex, limit) ? "+codex-at-limit" : ""}`;
+
+function decideClaudeAndGemini(claude, gemini, limit) {
   const worstClaude = worstWindow(claude);
   const worstGemini = worstWindow(gemini);
 

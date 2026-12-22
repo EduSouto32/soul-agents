@@ -217,7 +217,7 @@ $("#download").addEventListener("click", () => {
   dirty = false;
   render();
 });
-const QUOTAS = { normal: "with room", "gemini-at-limit": "Gemini at the limit", "claude-at-limit": "Claude at the limit", "both-at-limit": "both at the limit" };
+const QUOTAS = { normal: "with room", "gemini-at-limit": "Gemini at the limit", "gemini-at-limit+codex-at-limit": "Gemini and Codex at the limit", "claude-at-limit": "Claude at the limit", "both-at-limit": "both at the limit" };
 $("#quota").append(...Object.entries(QUOTAS).map(([id, label]) => element("option", { value: id, textContent: id === quota?.decision ? `now: ${label}` : label })));
 $("#quota").value = decision;
 $("#quota").addEventListener("change", (event) => {

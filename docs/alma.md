@@ -54,7 +54,7 @@ A command acts on the most recent execution, or on the one chosen with `use`. Th
 | `list` | The executions of the repository. |
 | `use <execution>` | Makes the next commands act on it, until another one starts. |
 | `spend` | What the current Claude session spent, with its subagents apart, at the prices in `executor/spend/prices.json`. A model that is not there stays out of the sum and is announced. |
-| `usage` | How much of Claude's and Gemini's quota is used. |
+| `usage` | How much of Claude's, Gemini's and Codex's quota is used. |
 
 ### Decide and change course
 
@@ -90,6 +90,22 @@ Three commands draw instead of printing. `--no-open` writes the page, or starts 
 - **`watch`**: the same drawing while it runs. Each part shows what it is doing (working, checking and reviewing, done, failed), and its details show the answer and the log.
 
 `watch` serves the page to this machine only, on an address with a random key. The page cannot change anything, and the server ends with the execution.
+
+## Who runs the parts
+
+| Role | Runs on | When its quota ends |
+|---|---|---|
+| `explore` | Gemini and OpenCode, taking turns | OpenCode, then Codex |
+| `front`, `mechanical` | Gemini | Codex, then Claude (`implementer`) |
+| `rule` | Claude (`implementer`) | waits |
+| `data-tests` | Claude (`tester`) | waits |
+| review | Claude (`reviewer`) | waits |
+
+`models` shows the model of each one. OpenCode and Codex are optional: without them, the next one in the list takes over.
+
+A part of the plan can choose, among the ones of its role: `"executor": "codex"`. It then runs only there: with that quota at its limit the part waits, and if the CLI is not ready the plan is refused.
+
+**Codex** (OpenAI) needs `codex` installed and logged in (`codex login`). It runs in its own sandbox: reading writes nothing; writing stays in the part's folder and a temporary one of its own; its commands have no network and cannot change `.git`. The sandbox does not stop it from reading files elsewhere on the machine: the prompt forbids it, as with the others. Your `config.toml`, MCP servers and hooks stay out. It reports tokens, not cost. Its quota depends on your plan; on the free one it is a single 30-day window, so prefer it as the reserve.
 
 ## Playbooks
 

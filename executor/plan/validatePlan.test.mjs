@@ -147,3 +147,10 @@ test("plan.playbook is an id, and optional", () => {
   assert.equal(validatePlan(plan(undefined, { playbook: "cascade" })).valid, true);
   assert.match(validatePlan(plan(undefined, { playbook: "Not an id" })).errors[0], /plan\.playbook/);
 });
+
+test("a part may choose its executor, among the ones of its role", () => {
+  const errorsOf = (changes) => validatePlan(plan([part("a", changes)])).errors;
+  assert.deepEqual(errorsOf({ role: "front", executor: "codex" }), []);
+  assert.match(errorsOf({ role: "rule", executor: "codex" })[0], /executor: the role "rule" runs on implementer$/);
+  assert.match(errorsOf({ role: "front", executor: 1 })[0], /runs on gemini, codex, implementer/);
+});

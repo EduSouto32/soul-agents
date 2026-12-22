@@ -1,10 +1,9 @@
 // alma editor [--no-open]
 import path from "node:path";
 import { writePage } from "../page/writePage.mjs";
-import { findOpencode } from "../adapters/opencode/findOpencode.mjs";
+import { readyExecutors } from "../readyExecutors.mjs";
 import { ExecutionError } from "../execution/executionError.mjs";
 import { readQuotaText } from "../execution/readQuotaText.mjs";
-import { availableExecutors } from "../plan/availableExecutors.mjs";
 import { readExecutorModels } from "../plan/executorModels.mjs";
 import { editorPage } from "../playbooks/editor/editorPage.mjs";
 import { quotaForPage } from "../playbooks/editor/quotaForPage.mjs";
@@ -18,8 +17,8 @@ export const editorCommand = {
   positionals: [0, 0],
   anywhere: true,
   run: async ({ values, ownerFolder }) => {
-    const [sets, modelOf, quota] = await Promise.all([readPlaybookSets(ownerFolder), readExecutorModels(), readQuota()]);
-    const html = editorPage({ ...sets, quota, routes: roleRoutes(modelOf, availableExecutors({ opencode: findOpencode() !== null })) });
+    const [sets, modelOf, quota, available] = await Promise.all([readPlaybookSets(ownerFolder), readExecutorModels(), readQuota(), readyExecutors()]);
+    const html = editorPage({ ...sets, quota, routes: roleRoutes(modelOf, available) });
     const saved = await writePage({ file: path.join(ownerFolder, "playbooks.html"), html, open: !values["no-open"] });
     return `${saved}\nThe page downloads your changes; then: playbook --install <the downloaded file>`;
   },

@@ -2,6 +2,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGY_MODEL } from "../adapters/agy/agyModels.mjs";
+import { CODEX_MODEL } from "../adapters/codex/codexModel.mjs";
 import { PRIVATE_MODEL } from "../adapters/opencode/privateConfig.mjs";
 import { claudeModel } from "../agents/forClaude.mjs";
 import { readAgent } from "../agents/readAgent.mjs";
@@ -21,6 +22,7 @@ export async function readExecutorModels() {
   const claude = Object.fromEntries(await Promise.all(names.map(async (name) => [name, await claudeModelOf(name)])));
   return (executor, role) => {
     if (executor === "gemini") return ROLES[role].writes ? AGY_MODEL.implement : AGY_MODEL.read;
+    if (executor === "codex") return CODEX_MODEL;
     return executor === "opencode" ? PRIVATE_MODEL : claude[executor];
   };
 }

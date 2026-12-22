@@ -1,5 +1,5 @@
 // Builds the adapters a plan needs: Gemini through agy, the implementer and the tester through Claude, the reviewer,
-// and the backup of each role (OpenCode or the implementer). The main one is required; the backup is optional.
+// and the backups of each role (OpenCode, Codex or the implementer). The main one is required; the backup is optional.
 // It only prepares what the plan uses: a read-only plan on Gemini does not need CLAUDE.md or a valid Claude agent.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +7,8 @@ import { runOnAgy } from "./adapters/agy/runOnAgy.mjs";
 import { createClaudeAdapter } from "./adapters/claude/createClaudeAdapter.mjs";
 import { createClaudeReviewer } from "./adapters/claude/createClaudeReviewer.mjs";
 import { ClaudeInvalidCheckError } from "./adapters/claude/claudeErrors.mjs";
+import { codexIsReady } from "./adapters/codex/codexIsReady.mjs";
+import { runOnCodex } from "./adapters/codex/runOnCodex.mjs";
 import { OpencodeNotFoundError } from "./adapters/opencode/opencodeErrors.mjs";
 import { findOpencode } from "./adapters/opencode/findOpencode.mjs";
 import { runOnOpencode } from "./adapters/opencode/runOnOpencode.mjs";
@@ -35,23 +37,30 @@ function backupFailureNotice(executor, error) {
 
 /**
  * @param {{
- *   plan: { check: string, parts: { role: string, review?: boolean }[] },
- *   soulAgentsFolder?: string, tempFolder?: string, locate?: typeof findOpencode
+ *   plan: { check: string, parts: { role: string, review?: boolean, executor?: string }[] },
+ *   soulAgentsFolder?: string, tempFolder?: string, locate?: typeof findOpencode, codexReady?: typeof codexIsReady
  * }} input
  * @returns {Promise<{ adapters: Record<string, Function>, reviewer: Function | undefined, warnings: string[], clean: () => Promise<void> }>}
  *   warnings says why each backup was left out; clean removes the standard's temporary folder, call it at the end of the execution
  * @throws {AdapterBuildError} if a main executor or the reviewer cannot be assembled
  */
-export async function buildAdapters({ plan, soulAgentsFolder = SOUL_AGENTS_DIR, tempFolder, locate = findOpencode }) {
-  const roles = plan.parts.map((part) => ROLES[part.role]);
-  const mainExecutors = new Set(roles.map((role) => role.executor));
-  const backups = new Set(roles.map((role) => role.backup).filter((backup) => backup !== null && !mainExecutors.has(backup)));
+export async function buildAdapters({ plan, soulAgentsFolder = SOUL_AGENTS_DIR, tempFolder, locate = findOpencode, codexReady = codexIsReady }) {
+  const mainExecutors = new Set(plan.parts.map((part) => part.executor ?? ROLES[part.role].executor));
+  // A part whose executor the plan chose does not switch.
+  const backups = new Set(plan.parts.filter((part) => !part.executor).flatMap((part) => ROLES[part.role].backups).filter((backup) => !mainExecutors.has(backup)));
   const withReview = plan.parts.some((part) => part.review === true);
   const adapters = mainExecutors.has("gemini") ? { gemini: runOnAgy } : {};
   const warnings = [];
-  if (backups.has("opencode")) {
-    if (locate()) adapters.opencode = runOnOpencode;
-    else warnings.push(backupUnavailableNotice("opencode", new OpencodeNotFoundError()));
+  // Codex always has another backup beside it: without it nothing is lost, and `doctor` is who says it is missing.
+  const optional = [
+    { name: "opencode", run: runOnOpencode, isReady: locate, announced: true, error: new OpencodeNotFoundError() },
+    { name: "codex", run: runOnCodex, isReady: codexReady, announced: false, error: new AdapterBuildError("codex is not installed or not logged in (codex login)") },
+  ];
+  for (const { name, run, isReady, announced, error } of optional) {
+    if (!mainExecutors.has(name) && !backups.has(name)) continue;
+    if (await isReady()) adapters[name] = run;
+    else if (mainExecutors.has(name)) throw new AdapterBuildError(`the plan chose ${name}: ${error.message}`, { cause: error });
+    else if (announced) warnings.push(backupUnavailableNotice(name, error));
   }
   const withoutClaude = { adapters, reviewer: undefined, warnings, clean: NO_CLEANUP };
 

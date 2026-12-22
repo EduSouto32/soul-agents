@@ -3,7 +3,7 @@
 
 import { invalidPathReason, pathsOverlap } from "./partPath.mjs";
 import { findCycle, predecessors, canRunTogether, planWaves } from "./planDependencies.mjs";
-import { ROLES, roleExists } from "./roles.mjs";
+import { executorsOf, ROLES, roleExists } from "./roles.mjs";
 
 export const CURRENT_FORMAT = 1;
 /** "The task stays short, up to ~15 lines." */
@@ -12,14 +12,14 @@ export const MAX_TASK_LINES = 15;
 export const MAX_START_PATHS = 3;
 
 const PLAN_FIELDS = ["format", "objective", "check", "playbook", "parts"];
-const PART_FIELDS = ["id", "role", "task", "done", "files", "startPaths", "dependsOn", "review"];
+const PART_FIELDS = ["id", "role", "task", "done", "files", "startPaths", "dependsOn", "review", "executor"];
 const ID_FORMAT = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /**
  * @typedef {{
  *   id: string, role: string, task: string, done: string,
- *   files?: string[], startPaths?: string[], dependsOn?: string[], review?: boolean
- * }} Part
+ *   files?: string[], startPaths?: string[], dependsOn?: string[], review?: boolean, executor?: string
+ * }} Part executor: who runs it, among the ones of the role; without it, the role and the quota decide
  * @typedef {{ format: number, objective: string, check: string, playbook?: string, parts: Part[] }} Plan playbook: the id of the one it follows, only for the report
  */
 
@@ -108,7 +108,11 @@ function partErrors(part, index) {
     errors.push(`${name}.review: true or false`);
   }
 
-  if (roleExists(part.role)) errors.push(...roleErrors(part, name));
+  if (roleExists(part.role)) {
+    errors.push(...roleErrors(part, name));
+    const executors = executorsOf(part.role);
+    if (part.executor !== undefined && !executors.includes(part.executor)) errors.push(`${name}.executor: the role "${part.role}" runs on ${executors.join(", ")}`);
+  }
   return errors;
 }
 

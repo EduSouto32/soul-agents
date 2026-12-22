@@ -2,7 +2,7 @@
 
 /** @type {Readonly<Record<string, string>>} the goal and what it tells the orchestrator */
 export const GOALS = Object.freeze({
-  passive: "Work as usual, without a playbook or a plan. Hand small bounded units (an exploration, a mechanical edit that has a check) to Gemini or OpenCode through call.mjs, and say so in one line. At most 2 at a time without asking. Look at `spend` now and then, and warn when it climbs.",
+  passive: "Work as usual, without a playbook or a plan. Hand small bounded units (an exploration, a mechanical edit that has a check) to Gemini, OpenCode or Codex through call.mjs, and say so in one line. At most 2 at a time without asking. Look at `spend` now and then, and warn when it climbs.",
   save: "Spend as little as possible. Keep small work with you, and send each bounded unit to the lightest role that can do it. Give every run a budget.",
   balanced: "Delegate only when a playbook says it pays: choose one with `playbook`, and use the role each unit needs.",
   max: "Delegate every bounded unit by default, in parallel waves, with a review of everything that writes. Keep for yourself the decisions, the design and the integration. Before starting, say in one line who does each unit.",

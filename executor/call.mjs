@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node executor/call.mjs <gemini|opencode> --mode <read|implement|public> --task <file> [--folder <folder>]
+// node executor/call.mjs <gemini|opencode|codex> --mode <read|implement|public> --task <file> [--folder <folder>]
 // Makes a one-off call to an AI, with no agent in between. Exit: 0 DONE, 1 the AI failed or did not finish, 2 wrong usage or refused before running.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -10,7 +10,7 @@ import { CallError } from "./call/callError.mjs";
 import { responseText } from "./call/responseText.mjs";
 import { linkInterruption } from "./execution/linkInterruption.mjs";
 
-const USAGE = "Usage: node executor/call.mjs <gemini|opencode> --mode <read|implement|public> --task <file> [--folder <folder>]";
+const USAGE = "Usage: node executor/call.mjs <gemini|opencode|codex> --mode <read|implement|public> --task <file> [--folder <folder>]";
 
 function refuse(message) {
   console.error(message);

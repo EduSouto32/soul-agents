@@ -2,8 +2,8 @@
 // node executor/validate.mjs <plan.json>: checks the plan and shows the waves. Exits with 1 if the plan is not usable.
 
 import { chooseExecutor } from "./execution/chooseExecutor.mjs";
+import { availableExecutors } from "./plan/availableExecutors.mjs";
 import { readPlan } from "./plan/readPlan.mjs";
-import { ROLES } from "./plan/roles.mjs";
 
 const planPath = process.argv[2];
 if (!planPath) {
@@ -19,7 +19,7 @@ if (!valid) {
 }
 
 // The split of the plan, ignoring the quota and assuming every executor is available.
-const available = Object.values(ROLES).flatMap(({ executor, backup }) => (backup ? [executor, backup] : [executor]));
+const available = availableExecutors({ opencode: true, codex: true });
 const byId = new Map(plan.parts.map((part) => [part.id, part]));
 console.log(`Valid plan: ${plan.parts.length} ${plan.parts.length === 1 ? "part" : "parts"} in ${waves.length} ${waves.length === 1 ? "wave" : "waves"}. Check: ${plan.check}`);
 waves.forEach((wave, index) => {

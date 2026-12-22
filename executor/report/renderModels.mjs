@@ -7,7 +7,7 @@ export function renderModels({ roles, modelOf, prices, now }) {
   const days = Math.floor((now - Date.parse(prices.asOf)) / DAY_MS);
   const who = (executor, role) => `${executor} on ${modelOf(executor, role)}`;
   return [
-    ...Object.entries(roles).map(([role, { executor, backup }]) => `${role}: ${who(executor, role)}${backup ? `; backup ${who(backup, role)}` : ""}`),
+    ...Object.entries(roles).map(([role, { executor, backups }]) => `${role}: ${who(executor, role)}${backups.length > 0 ? `; then ${backups.map((backup) => who(backup, role)).join(", ")}` : ""}`),
     `review: ${who("reviewer")}`,
     "", "Claude list prices, USD per 1M tokens (input / output):",
     ...Object.entries(prices.models).map(([model, { input, output }]) => `  ${model}: ${input} / ${output}`),

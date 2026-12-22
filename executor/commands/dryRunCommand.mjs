@@ -4,13 +4,12 @@ import { BUDGET_OPTIONS, budgetFromOptions } from "../control/budgetOptions.mjs"
 import { validateBudget } from "../control/budgetFile.mjs";
 import { boardPage } from "../board/boardPage.mjs";
 import { previewBoard } from "../board/previewBoard.mjs";
-import { findOpencode } from "../adapters/opencode/findOpencode.mjs";
+import { readyExecutors } from "../readyExecutors.mjs";
 import { listExecutions } from "../execution/listExecutions.mjs";
 import { readQuotaDecision } from "../execution/readQuotaDecision.mjs";
 import { budgetOfPolicy } from "../owner/budgetOfPolicy.mjs";
 import { readPolicy } from "../owner/policyFile.mjs";
 import { writePage } from "../page/writePage.mjs";
-import { availableExecutors } from "../plan/availableExecutors.mjs";
 import { readExecutorModels } from "../plan/executorModels.mjs";
 import { readPlan } from "../plan/readPlan.mjs";
 import { readPlaybooks } from "../playbooks/playbookFiles.mjs";
@@ -30,13 +29,12 @@ export const dryRunCommand = {
   run: async ({ positionals: [file], values, folder, repoRoot, executionsFolder, ownerFolder }) => {
     const { plan, valid, errors, waves } = await readPlan(path.resolve(folder, file));
     if (!valid) throw new CommandError(`Invalid plan:\n${errors.map((error) => `- ${error}`).join("\n")}`);
-    const [decision, executions, modelOf, policy, playbooks, changes] = await Promise.all([
-      readQuotaDecision(), listExecutions(executionsFolder), readExecutorModels(), readPolicy(ownerFolder), readPlaybooks(ownerFolder),
+    const [decision, executions, modelOf, policy, playbooks, available, changes] = await Promise.all([
+      readQuotaDecision(), listExecutions(executionsFolder), readExecutorModels(), readPolicy(ownerFolder), readPlaybooks(ownerFolder), readyExecutors(),
       runGit(["status", "--porcelain"], { cwd: repoRoot }),
     ]);
     const budget = budgetOfPolicy(budgetFromOptions(values), policy);
     if (budget) validateBudget(budget);
-    const available = availableExecutors({ opencode: findOpencode() !== null });
     const averages = averageCosts(executions.flatMap(({ record }) => record?.calls ?? []));
     const warnings = [
       ...(changes.trim() ? ["there are changes without a commit; the parts will not see them"] : []),

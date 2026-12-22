@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { runOnAgy } from "./adapters/agy/runOnAgy.mjs";
+import { runOnCodex } from "./adapters/codex/runOnCodex.mjs";
 import { runOnOpencode } from "./adapters/opencode/runOnOpencode.mjs";
 import { AdapterBuildError } from "./adapterBuildError.mjs";
 import { buildAdapters } from "./buildAdapters.mjs";
@@ -21,7 +22,7 @@ async function withSoulAgents({ claude = "# Standard\nThe owner's standard.\n" }
   await cp(REAL_AGENTS, path.join(soulAgents, "agents"), { recursive: true });
   if (claude !== null) await writeFile(path.join(soulAgents, "CLAUDE.md"), claude);
   try {
-    await body({ soulAgentsFolder: soulAgents, tempFolder: temporary });
+    await body({ soulAgentsFolder: soulAgents, tempFolder: temporary, codexReady: withoutCodex });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -31,10 +32,12 @@ const success = { code: 0, timedOut: false, stdout: JSON.stringify({ structured_
 
 const withOpencode = () => "/bin/opencode";
 const withoutOpencode = () => null;
+const withCodex = async () => true;
+const withoutCodex = async () => false;
 const keysOf = (assembly) => Object.keys(assembly.adapters).sort();
 
 test("read-only plan on Gemini: agy and the opencode backup, no reviewer, does not require CLAUDE.md or a temporary folder", async () => {
-  const assembly = await buildAdapters({ plan: plan([part("explore")]), soulAgentsFolder: path.join(tmpdir(), "does-not-exist-soul-agents"), locate: withOpencode });
+  const assembly = await buildAdapters({ plan: plan([part("explore")]), soulAgentsFolder: path.join(tmpdir(), "does-not-exist-soul-agents"), locate: withOpencode, codexReady: withoutCodex });
   assert.deepEqual(keysOf(assembly), ["gemini", "opencode"]);
   assert.equal(assembly.adapters.gemini, runOnAgy);
   assert.equal(assembly.adapters.opencode, runOnOpencode);
@@ -70,7 +73,7 @@ test("front and mechanical get the implementer backup, which runs with the check
   }));
 
 test("OpenCode not installed: the backup is left out and becomes a warning", async () => {
-  const assembly = await buildAdapters({ plan: plan([part("explore")]), locate: withoutOpencode });
+  const assembly = await buildAdapters({ plan: plan([part("explore")]), locate: withoutOpencode, codexReady: withoutCodex });
   assert.deepEqual(keysOf(assembly), ["gemini"]);
   assert.equal(assembly.warnings.length, 1);
   assert.match(assembly.warnings[0], /backup opencode unavailable: .*not found on PATH/);
@@ -199,7 +202,24 @@ test("check that does not work as a rule is refused with a message and the tempo
   }));
 
 test("Gemini-only plan accepts a check that Claude would not accept", async () => {
-  const assembly = await buildAdapters({ plan: plan([part("front")], "npm test (x)") });
+  const assembly = await buildAdapters({ plan: plan([part("front")], "npm test (x)"), codexReady: withoutCodex });
   assert.deepEqual(keysOf(assembly), ["gemini"]);
   await assembly.clean();
+});
+
+test("Codex ready: it is a backup of every role that Gemini runs, and is not looked for where it has no role", async () => {
+  await withSoulAgents({}, async (options) => {
+    const assembly = await buildAdapters({ plan: plan([part("front")]), ...options, codexReady: withCodex });
+    assert.deepEqual(keysOf(assembly), ["codex", "gemini", "implementer"]);
+    assert.equal(assembly.adapters.codex, runOnCodex);
+    await assembly.clean();
+    const rule = await buildAdapters({ plan: plan([part("rule", { review: true })]), ...options, codexReady: () => assert.fail("should not look for codex") });
+    await rule.clean();
+  });
+});
+
+test("a plan that chose Codex needs it, and only it", async () => {
+  const chosen = plan([part("front", { executor: "codex" })]);
+  assert.deepEqual(keysOf(await buildAdapters({ plan: chosen, codexReady: withCodex })), ["codex"]);
+  await assert.rejects(buildAdapters({ plan: chosen, codexReady: withoutCodex }), (e) => e instanceof AdapterBuildError && /the plan chose codex.*codex login/.test(e.message));
 });

@@ -1,5 +1,5 @@
 // What run.mjs and resume.mjs share: opening the repository, linking the interruption, printing the result and translating
-// each outcome into the exit code (0 all ready, 1 failed or errored, 3 stopped by the quota, 2 wrong usage or refused).
+// each outcome into the exit code (0 all ready, 1 failed or errored, 3 stopped by the quota, 4 stopped by the budget, 2 wrong usage or refused).
 import { openRepository } from "./openRepository.mjs";
 import { AdapterBuildError } from "./adapterBuildError.mjs";
 import { RepositoryError } from "./repositoryError.mjs";

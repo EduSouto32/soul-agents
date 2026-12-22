@@ -45,6 +45,7 @@ export const RECORD_FILE = "execution.json";
  *   base: string,
  *   ignoreLimit: boolean,
  *   start: string,
+ *   playbook?: string,
  *   parts: PartRecord[],
  * }} ExecutionRecord
  */
@@ -70,6 +71,24 @@ function cloneHistory(history) {
   return Array.isArray(history) ? history.map((entry) => ({ ...entry })) : [];
 }
 
+/** A part that has not run yet. @param {{ id: string, role: string }} part @returns {PartRecord} */
+export const newPartRecord = ({ id, role }) => ({
+  id,
+  role,
+  state: "pending",
+  attempts: 0,
+  start: null,
+  end: null,
+  updatedAt: null,
+  summary: null,
+  log: null,
+  worktree: null,
+  sha: null,
+  executor: null,
+  switchReason: null,
+  history: [],
+});
+
 /**
  * Builds the initial record of an execution from the plan, with all parts in "pending".
  * @param {{ id: string, plan: Plan, base: string, ignoreLimit?: boolean, start: Date | string }} input
@@ -91,23 +110,6 @@ export function createExecutionRecord({ id, plan, base, ignoreLimit = false, sta
   }
 
   const normalizedStart = normalizeInstant(start, "start");
-  const parts = plan.parts.map((part) => ({
-    id: part.id,
-    role: part.role,
-    state: "pending",
-    attempts: 0,
-    start: null,
-    end: null,
-    updatedAt: null,
-    summary: null,
-    log: null,
-    worktree: null,
-    sha: null,
-    executor: null,
-    switchReason: null,
-    history: [],
-  }));
-
   return {
     id,
     objective: plan.objective,
@@ -115,7 +117,8 @@ export function createExecutionRecord({ id, plan, base, ignoreLimit = false, sta
     base,
     ignoreLimit,
     start: normalizedStart,
-    parts,
+    ...(plan.playbook && { playbook: plan.playbook }),
+    parts: plan.parts.map(newPartRecord),
   };
 }
 

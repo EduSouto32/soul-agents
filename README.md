@@ -11,12 +11,12 @@ The standard here is opinionated (world-class, one responsibility per file, CQRS
 | Folder | What it is |
 |---|---|
 | `CLAUDE.md` | The standard: code quality (one responsibility per file, CQRS, front end by feature, tests in `__tests__/`), design, agent workflow, one session per topic, and the working laws (done means proven, surgical changes, backup before destructive operations). |
-| `skills/` | Generic skills (backend use case, front-end feature, screen design with the habits to avoid, screen review, interface motion and its audit), linked into Claude, Codex, Gemini/Antigravity and Copilot. What belongs to one project stays in that project. |
+| `skills/` | Generic skills (backend use case, front-end feature, screen design with the habits to avoid, screen review, interface motion and its audit, and `alma`), linked into Claude, Codex, Gemini/Antigravity and Copilot. What belongs to one project stays in that project. |
 | `agents/` | The source of the agents, in a neutral format (`name`, `description`, `tools`, `size`): `explorer`, `implementer`, `reviewer`, `tester`. Edit them here. |
-| `docs/` | Operational detail that does not need to be in every message: today, the agent workflow (`docs/orchestration.md`), read on demand. |
+| `docs/` | Operational detail that does not need to be in every message: the agent workflow (`docs/orchestration.md`), read on demand, and the guide to `alma` (`docs/alma.md`). |
 | `claude/agents/` | The agents in Claude Code format, generated from `agents/` by `executor/generateAgents.mjs`. Do not edit. |
 | `standards/` | The sync and the installer: they generate the copies, link the Claude accounts, and run at every session. |
-| `executor/` | The soul-agents' own orchestration executor: the plan format and its validator, the agent generator, direct calls to Gemini and OpenCode, and the commands that run a plan with Gemini and Claude, with automatic review, resume, approve and promote the result. |
+| `executor/` | The soul-agents' own orchestration executor: the plan format and its validator, the agent generator, direct calls to Gemini, OpenCode and Codex, and the commands that run a plan with them and Claude, with automatic review, resume, approve and promote the result. `alma.mjs` is the one entry to all of it. |
 | `install.mjs` | Prepares a new machine. |
 
 ## How it looks on a machine
@@ -73,35 +73,56 @@ A delivery split across agents becomes a JSON plan, and the validator checks the
 node executor/validate.mjs plan.json
 ```
 
-The full example is in `executor/plan/example.json`. Each part has `id`, `role`, `task` (up to 15 lines), `done` (the done criterion) and, depending on the role, `files` (the files or folders that belong only to it; a folder covers everything below it), `startPaths` (up to 3 paths), `dependsOn` and `review`. The plan carries the `objective` and the project's `check`.
+The full example is in `executor/plan/example.json`. Each part has `id`, `role`, `task` (up to 15 lines), `done` (the done criterion) and, depending on the role, `files` (the files or folders that belong only to it; a folder covers everything below it), `startPaths` (up to 3 paths), `dependsOn`, `review` and `executor` (to choose who runs it, among the ones of its role). The plan carries the `objective` and the project's `check`.
 
 To run a plan, inside the project repository:
 
 ```
-node ~/soul-agents/executor/run.mjs plan.json [--base <ref>] [--ignore-limit]
+node ~/soul-agents/executor/run.mjs plan.json [--base <ref>] [--ignore-limit] [--max-calls <n>] [--max-cost-usd <n>] [--max-parallel <n>]
 ```
 
-Each wave runs up to 8 parts at once, each in its own worktree. What passes the `check` is joined on the branch `soul-agents/<execution>/_integration`; your branch changes only when you choose to promote. Who runs each part and the review are described below. The record (`execution.json`) and the logs live in `<repo>.executions/<execution>/`, next to the repository. Exit codes: 0 all ready, 1 something failed, got blocked or was interrupted, 2 wrong usage or plan refused, 3 stopped by the quota (`--ignore-limit` does not read the quota and is recorded in the record).
+Each wave runs up to 8 parts at once, each in its own worktree. What passes the `check` is joined on the branch `soul-agents/<execution>/_integration`; your branch changes only when you choose to promote. Who runs each part and the review are described below. The record (`execution.json`) and the logs live in `<repo>.executions/<execution>/`, next to the repository. Exit codes: 0 all ready, 1 something failed, got blocked or was interrupted, 2 wrong usage or plan refused, 3 stopped by the quota (`--ignore-limit` does not read the quota and is recorded in the record), 4 stopped by the budget.
 
-- The role says who executes, as in the table in `CLAUDE.md`: `explore` alternates in plan order between Gemini and OpenCode (without OpenCode available, it stays with Gemini); `front` and `mechanical` go to Gemini; `rule` goes to the implementer; `data-tests` goes to the tester. Read-only parts declare no files. For `rule` and `data-tests`, where an error loses data, `review: true` is required.
-- Who runs: Gemini through `agy`, with the model fixed per mode in `executor/adapters/agy/agyModels.mjs` (Hydrogen for reading, Neon for writing); OpenCode through `opencode` in private mode (read-only, fixed private model, no terminal, writes, network or secret reads, with an isolated `XDG_CONFIG_HOME` in a temporary folder deleted at the end; no system sandbox: a change that shows in the part folder's `git status` fails the part, but a file ignored by Git or outside that folder does not show up); and the implementer, the tester and the reviewer through `claude` in restricted mode, with only the plan's `check` and read-only git in the terminal. What Claude receives as its standard is a copy of `CLAUDE.md`, written to a temporary system folder and deleted at the end, whether it finished normally or was interrupted (if removal fails, it only warns, and the result and exit code stay as they are).
+- The role says who executes, as in the table in `CLAUDE.md`: `explore` alternates in plan order between Gemini and OpenCode (without OpenCode available, it stays with Gemini); `front` and `mechanical` go to Gemini; `rule` goes to the implementer; `data-tests` goes to the tester. Codex, when it is ready, is the first reserve of `front` and `mechanical` and the second of `explore`; a part can also choose it with `executor`. Read-only parts declare no files. For `rule` and `data-tests`, where an error loses data, `review: true` is required.
+- Who runs: Gemini through `agy`, with the model fixed per mode in `executor/adapters/agy/agyModels.mjs` (Hydrogen for reading, Neon for writing); OpenCode through `opencode` in private mode (read-only, fixed private model, no terminal, writes, network or secret reads, with an isolated `XDG_CONFIG_HOME` in a temporary folder deleted at the end; no system sandbox: a change that shows in the part folder's `git status` fails the part, but a file ignored by Git or outside that folder does not show up); Codex through `codex exec`, with the model fixed in `executor/adapters/codex/codexModel.mjs`, in its own sandbox and without the owner's config (see the [alma guide](docs/alma.md#who-runs-the-parts)); and the implementer, the tester and the reviewer through `claude` in restricted mode, with only the plan's `check` and read-only git in the terminal. What Claude receives as its standard is a copy of `CLAUDE.md`, written to a temporary system folder and deleted at the end, whether it finished normally or was interrupted (if removal fails, it only warns, and the result and exit code stay as they are).
 - Automatic review, for parts with `review: true`: the reviewer reads the diff after the `check` and marks each finding as blocking or not. Only what makes the part fail its task or `done`, loses data, opens a security hole or breaks the standard in its files is blocking; improvements and requests to touch files outside its files are notes and do not fail it. `PASSED` (with or without notes) joins the part to the integration. `FAILED`, which requires a blocking finding, sends the part back once to the same executor to fix only those findings, and then goes through a re-review that judges only them and what the fix introduced. Anything else (`NOT_PROVEN`, a second failure, a response outside the format) puts the part in `awaiting-review`, with the worktree kept for you to inspect.
-- The quota is read before each wave and applies per AI. With Gemini at its limit, the `explore` parts that would go to it switch to OpenCode, and `front` and `mechanical` switch to the implementer (if the backup is not available, the part waits). With Claude at its limit, `rule`, `data-tests` and any part with `review: true` wait, while the rest of Gemini and OpenCode continues. With both at the limit, everything waits, including OpenCode. Anything depending on a part pending because of the quota also waits; if some part is pending for quota reasons and the others are ready, it exits with code 3. With `--ignore-limit`, the quota is not read at all: no part waits or switches executor because of quota.
+- The quota is read before each wave and applies per AI. With Gemini at its limit, the `explore` parts that would go to it switch to OpenCode, then Codex, and `front` and `mechanical` switch to Codex, then the implementer (if no backup is available, the part waits). A Codex at its own limit is skipped. With Claude at its limit, `rule`, `data-tests` and any part with `review: true` wait, while the rest of Gemini and OpenCode continues. With both at the limit, everything waits, including OpenCode. Anything depending on a part pending because of the quota also waits; if some part is pending for quota reasons and the others are ready, it exits with code 3. With `--ignore-limit`, the quota is not read at all: no part waits or switches executor because of quota.
 - Each attempt records in the record `executor` (who ran it) and `switchReason` (the reason for a quota switch or unavailable OpenCode, or `null` with no switch, including the normal alternation in `explore`) when it enters `running`, and moves them to `history` if the part restarts. The backups are optional: if one cannot be set up, the executor warns and carries on without it.
 - One command at a time per run: a lock in its folder refuses a second one.
 - Waves are not written by hand: they come from `dependsOn`. Each part enters the first wave after the ones it waits for.
 - Two parts that can run together (neither waits for the other, not even indirectly) do not touch the same file, even if they fall in different waves.
 - Cycles, duplicate ids, unknown fields, absolute paths or paths with `..`, and secret files (`.env`, keys and certificates) are refused. All errors are reported at once.
 
+### One command for everything: `alma`
+
+```
+node ~/soul-agents/executor/alma.mjs <command>
+```
+
+The `alma` skill maps the owner's words to it (`/alma report`). The usual path:
+
+| Command | What it does |
+|---|---|
+| `editor` | Shows the eleven playbooks (ways to split a kind of work) as flowcharts, to choose from and change. |
+| `scaffold <playbook> --to plan.json` | Writes the first plan, to fill in. |
+| `dry-run plan.json --html` | Draws the plan before it runs: who takes each part, what waits for what, calls and cost. |
+| `run plan.json --max-calls 20` | Runs it. |
+| `watch` | The same drawing, live, in the browser. |
+| `status`, `report` | Where it stands; what each part did and spent. |
+| `skip`, `add`, `resume` | Change the plan and go on. |
+| `promote <execution> <branch>` | Takes the result to your branch. |
+
+It also stops an execution, limits it, records decisions, shows the quota and what the current session spent, checks the machine, and has modes that say how much may be delegated without asking (off by default). **[The alma guide](docs/alma.md) has every command, the pages, the playbooks and the modes.** `validate`, `run`, `resume`, `approve`, `promote` and `usage` (the quota) are the scripts described here, with the same arguments and exit codes.
+
 ### Calling an AI directly
 
 For a one-off task, without a plan:
 
 ```
-node ~/soul-agents/executor/call.mjs <gemini|opencode> --mode <read|implement|public> --task <file> [--folder <folder>]
+node ~/soul-agents/executor/call.mjs <gemini|opencode|codex> --mode <read|implement|public> --task <file> [--folder <folder>]
 ```
 
-It uses the same adapters as the plan, with no other model in between. `implement` is Gemini-only and refuses the main checkout: it asks for a worktree. `public` is OpenCode-only, with a model that logs what it receives: it runs in a fresh clone of the repository, and only if the GitHub API answers 200 without credentials, or in an empty folder, to read the web. A task containing a secret of a known format is refused. The output shows the answer, the STATUS, the changed files and the record path, which lives in the system's temporary folder. Exit codes: 0 `DONE`, 1 the AI failed or did not finish, 2 wrong usage or refused before running.
+It uses the same adapters as the plan, with no other model in between. `implement` is for Gemini and Codex, and refuses the main checkout: it asks for a worktree. `public` is OpenCode-only, with a model that logs what it receives: it runs in a fresh clone of the repository, and only if the GitHub API answers 200 without credentials, or in an empty folder, to read the web. A task containing a secret of a known format is refused. The output shows the answer, the STATUS, the changed files and the record path, which lives in the system's temporary folder. Exit codes: 0 `DONE`, 1 the AI failed or did not finish, 2 wrong usage or refused before running.
 
 ### Resume, approve and promote
 
@@ -127,4 +148,4 @@ New skill: a folder in `skills/` with a `SKILL.md`. Only what serves any project
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The playbooks are adapted from alethe-orchestrate-skill, also MIT: see [the notice](executor/playbooks/NOTICE).

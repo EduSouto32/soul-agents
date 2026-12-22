@@ -28,13 +28,13 @@ export async function createRepositoryWithCheck() {
 }
 
 /**
- * An adapter in place of agy. `script` says, by part id, what the part does: { files, status, throws, wait, unrequested, onRun }. With a signal, the wait ends when it aborts (throws).
+ * An adapter in place of agy. `script` says, by part id, what the part does: { files, status, throws, wait, unrequested, onRun, usage }. With a signal, the wait ends when it aborts (throws).
  * Whoever is not in the script returns DONE without writing. It measures how many parts run at the same time.
  * @param {Record<string, { files?: Record<string, string>, status?: string, throws?: string, wait?: number }>} script
  */
 export function createFakeAdapter(script = {}) {
   const state = { calls: [], fixes: [], concurrent: 0, maxConcurrent: 0 };
-  const adapter = async (part, { folder, signal }) => {
+  const adapter = async (part, { folder, signal, onUsage }) => {
     // with `fix` (the review findings) the step is the `fix` of the part's script
     const step = (part.fix ? script[part.id]?.fix : script[part.id]) ?? {};
     state.calls.push(part.id);
@@ -44,6 +44,7 @@ export function createFakeAdapter(script = {}) {
     try {
       await wait(step.wait ?? 0, signal);
       await step.onRun?.(folder);
+      if (step.usage) onUsage(step.usage);
       if (step.throws) throw new Error(step.throws);
       for (const [file, content] of Object.entries(step.files ?? {})) {
         await mkdir(path.dirname(path.join(folder, file)), { recursive: true });

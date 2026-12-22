@@ -66,7 +66,7 @@ for (const [decision, roles] of Object.entries(TABLE)) {
 }
 
 test("only explore splits the parts with the reserve, which is opencode", () => {
-  assert.equal(ROLES.explore.backup, "opencode");
+  assert.equal(ROLES.explore.backups[0], "opencode");
   assert.deepEqual(Object.keys(ROLES).filter((role) => ROLES[role].splitWithBackup), ["explore"]);
 });
 
@@ -110,9 +110,9 @@ test("null decision neither switches nor waits for quota", () => {
 
 test("reserve unavailable: the part waits and the reason says so", () => {
   const decision = "gemini-at-limit";
-  assert.match(choose({ decision, available: without("implementer") }).wait, /reserve implementer is unavailable/);
-  assert.match(explore("a", { decision, available: without("opencode") }).wait, /reserve opencode is unavailable/);
-  assert.match(explore("b", { decision, available: without("opencode") }).wait, /reserve opencode is unavailable/);
+  assert.match(choose({ decision, available: without("implementer") }).wait, /no reserve can take it \(codex, implementer\)/);
+  assert.match(explore("a", { decision, available: without("opencode") }).wait, /no reserve can take it \(opencode, codex\)/);
+  assert.match(explore("b", { decision, available: without("opencode") }).wait, /no reserve can take it \(opencode, codex\)/);
 });
 
 test("opencode unavailable in the division: stays with gemini, and the reason says so", () => {
@@ -161,4 +161,33 @@ test("recorded executor the role does not admit is ignored: rule never switches"
   const stored = { executor: "gemini", switchReason: null };
   assert.deepEqual(choose({ role: "rule", stored }), { executor: "implementer", switchReason: null });
   assert.ok(choose({ role: "rule", decision: "claude-at-limit", stored }).wait);
+});
+
+const WITH_CODEX = [...ALL, "codex"];
+
+test("gemini at the limit: codex takes over before Claude, and after opencode in the exploration", () => {
+  const input = { decision: "gemini-at-limit", available: WITH_CODEX };
+  assert.deepEqual(choose(input), { executor: "codex", switchReason: "Gemini at the quota limit" });
+  assert.equal(explore("a", input).executor, "opencode");
+  assert.equal(explore("a", { ...input, available: ["gemini", "codex"] }).executor, "codex");
+});
+
+test("codex at the limit too: Claude takes over, and with nothing else to switch codex does not matter", () => {
+  assert.equal(choose({ decision: "gemini-at-limit+codex-at-limit", available: WITH_CODEX }).executor, "implementer");
+  assert.equal(choose({ decision: "normal+codex-at-limit", available: WITH_CODEX }).executor, "gemini");
+  assert.match(choose({ decision: "both-at-limit+codex-at-limit", available: WITH_CODEX }).wait, /Claude and Gemini/);
+});
+
+test("the executor the plan chose is the only one: it waits instead of switching, even with another one recorded", () => {
+  const part = { id: "a", role: "front", executor: "codex" };
+  const input = { part, available: WITH_CODEX, stored: { executor: "gemini", switchReason: null } };
+  assert.deepEqual(choose(input), { executor: "codex", switchReason: null });
+  assert.match(choose({ ...input, decision: "normal+codex-at-limit" }).wait, /Codex at the quota limit, and the plan chose it/);
+  assert.match(choose({ ...input, available: ALL }).wait, /codex unavailable, and the plan chose it/);
+  assert.match(choose({ ...input, part: { ...part, review: true }, decision: "claude-at-limit" }).wait, /requires review/);
+});
+
+test("a part with a chosen executor does not take a turn in the exploration", () => {
+  const parts = [{ id: "a", role: "explore", executor: "codex" }, { id: "b", role: "explore" }, { id: "c", role: "explore" }];
+  assert.deepEqual(parts.map((part) => choose({ part, parts, available: WITH_CODEX }).executor), ["codex", "gemini", "opencode"]);
 });

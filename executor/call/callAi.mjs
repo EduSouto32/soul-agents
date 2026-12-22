@@ -1,9 +1,10 @@
-// Calls Gemini or OpenCode directly, with the same adapters as the executor: checks the request, separates the material and runs.
+// Calls Gemini, OpenCode or Codex directly, with the same adapters as the executor: checks the request, separates the material and runs.
 // The working folder (the record and, for public, the clone) lives outside the project; the clone is removed at the end and the record stays.
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { runOnAgy } from "../adapters/agy/runOnAgy.mjs";
+import { runOnCodex } from "../adapters/codex/runOnCodex.mjs";
 import { PUBLIC_PROFILE } from "../adapters/opencode/opencodeProfiles.mjs";
 import { runOnOpencode } from "../adapters/opencode/runOnOpencode.mjs";
 import { attachUnrequestedFiles } from "../adapters/shared/attachUnrequestedFiles.mjs";
@@ -15,7 +16,7 @@ import { secretInTask } from "./secretInTask.mjs";
 import { validateCall } from "./validateCall.mjs";
 
 const ROLE_BY_MODE = Object.freeze({ read: "explore", public: "explore", implement: "mechanical" });
-const ADAPTERS = Object.freeze({ gemini: runOnAgy, opencode: runOnOpencode });
+const ADAPTERS = Object.freeze({ gemini: runOnAgy, opencode: runOnOpencode, codex: runOnCodex });
 const REMOVAL_OPTIONS = Object.freeze({ recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 
 /** What changed in the worktree goes in the result and in the error too: a failure in the middle leaves half-done work. */

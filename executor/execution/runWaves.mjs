@@ -7,14 +7,15 @@ import { runWave } from "./runWave.mjs";
 /**
  * Before each wave, each part gets an executor from the quota (see chooseExecutor). Those that wait (and those that depend on a
  * pending part) do not run and stay pending; the others go on. A failure or block in a dependency beats the wait: the part becomes blocked.
- * @returns {Promise<boolean>} true if any part stayed pending because of the quota
+ * The budget is different: once it is reached no other wave starts, because only the owner can raise it.
+ * @returns {Promise<{ stoppedByQuota: boolean, stoppedByBudget: boolean }>} whether any part stayed pending because of each one
  */
 export async function runWaves({ plan, waves, context, writer, ignoreLimit, readQuota, warn }) {
   const partsById = new Map(plan.parts.map((part) => [part.id, part]));
   const available = Object.keys(context.adapters);
   let stoppedByQuota = false;
   for (const [index, planWave] of waves.entries()) {
-    if (context.signal?.aborted) return stoppedByQuota;
+    if (context.signal?.aborted) return { stoppedByQuota, stoppedByBudget: false };
     const recorded = new Map(writer.record().parts.map((part) => [part.id, part]));
     const states = new Map([...recorded].map(([id, part]) => [id, part.state]));
     const wave = planWave.filter((part) => states.get(part) === "pending");
@@ -48,9 +49,18 @@ export async function runWaves({ plan, waves, context, writer, ignoreLimit, read
     if (deferred.length > 0) warn(`wave ${index + 1}: wait for a part pending because of the quota: ${deferred.map(({ id, reason }) => `${id} (${reason})`).join(", ")}`);
     for (const { id, reason } of waits) await writer.noteWait(id, reason);
     stoppedByQuota ||= waits.length > 0;
-    if (runnable.length > 0) await runWave({ choices: runnable, context });
+    const heldByBudget = runnable.length > 0 ? await runWave({ choices: runnable, context }) : null;
+    if (heldByBudget) {
+      await holdPending(writer, heldByBudget);
+      warn(`wave ${index + 1}: ${heldByBudget}; the pending parts wait for a new budget`);
+      return { stoppedByQuota, stoppedByBudget: true };
+    }
   }
-  return stoppedByQuota;
+  return { stoppedByQuota, stoppedByBudget: false };
+}
+
+async function holdPending(writer, reason) {
+  for (const part of writer.record().parts.filter((item) => item.state === "pending")) await writer.noteWait(part.id, reason);
 }
 
 /**

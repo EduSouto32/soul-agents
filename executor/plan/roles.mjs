@@ -3,14 +3,15 @@
 
 /**
  * reviewRequired: "an error loses data": the diff goes through the reviewer, no option.
- * splitWithBackup: the role's parts alternate between the executor and the backup, even with quota to spare.
- * @typedef {{ executor: string, backup: string | null, splitWithBackup: boolean, writes: boolean, reviewRequired: boolean, description: string }} Role
+ * backups: who takes over when the executor's quota ends, in this order.
+ * splitWithBackup: the role's parts alternate between the executor and the first backup, even with quota to spare.
+ * @typedef {{ executor: string, backups: string[], splitWithBackup: boolean, writes: boolean, reviewRequired: boolean, description: string }} Role
  * @type {Readonly<Record<string, Role>>}
  */
 export const ROLES = Object.freeze({
   explore: {
     executor: "gemini",
-    backup: "opencode",
+    backups: ["opencode", "codex"],
     splitWithBackup: true,
     writes: false,
     reviewRequired: false,
@@ -18,7 +19,7 @@ export const ROLES = Object.freeze({
   },
   front: {
     executor: "gemini",
-    backup: "implementer",
+    backups: ["codex", "implementer"],
     splitWithBackup: false,
     writes: true,
     reviewRequired: false,
@@ -26,7 +27,7 @@ export const ROLES = Object.freeze({
   },
   mechanical: {
     executor: "gemini",
-    backup: "implementer",
+    backups: ["codex", "implementer"],
     splitWithBackup: false,
     writes: true,
     reviewRequired: false,
@@ -34,7 +35,7 @@ export const ROLES = Object.freeze({
   },
   rule: {
     executor: "implementer",
-    backup: null,
+    backups: [],
     splitWithBackup: false,
     writes: true,
     reviewRequired: true,
@@ -42,13 +43,16 @@ export const ROLES = Object.freeze({
   },
   "data-tests": {
     executor: "tester",
-    backup: null,
+    backups: [],
     splitWithBackup: false,
     writes: true,
     reviewRequired: true,
     description: "code tests where an error loses data",
   },
 });
+
+/** Everyone who may run a part of the role. @param {string} name @returns {string[]} */
+export const executorsOf = (name) => [ROLES[name].executor, ...ROLES[name].backups];
 
 /** @param {string} name */
 export function roleExists(name) {

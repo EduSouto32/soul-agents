@@ -43,6 +43,8 @@ export function createRecordWriter({
       persist((r) => updatePartState(r, { part, state, instant: now(), summary, log, worktree, sha, executor, switchReason })),
     /** Writes why the part stays pending (quota, postponed dependency), without a state transition. */
     noteWait: (part, reason) => persist((r) => noteWaitingPart(r, { part, reason, instant: now() })),
+    /** One more call to an AI. An execution from before the measurement has no `calls`. @param {import("../usage/createMeter.mjs").Call} call */
+    addCall: (call) => persist((r) => ({ ...r, calls: [...(r.calls ?? []), call] })),
     /** Fields of the record outside the parts (integration, situation, final check). */
     append: (fields) => persist((r) => ({ ...r, ...fields })),
   };

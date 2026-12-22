@@ -3,12 +3,13 @@
 import { ROLES } from "../plan/roles.mjs";
 
 /**
- * @param {{ parts: { id: string, role: string }[] }} plan already validated plan
+ * @param {{ parts: { id: string, role: string, executor?: string }[] }} plan already validated plan
  * @param {string[]} executorsWithAdapter
  * @returns {string[]}
  */
 export function executorsWithoutAdapter(plan, executorsWithAdapter) {
   return plan.parts
-    .filter((part) => !executorsWithAdapter.includes(ROLES[part.role].executor))
-    .map((part) => `part "${part.id}": the role "${part.role}" belongs to executor "${ROLES[part.role].executor}", which has no adapter`);
+    .map((part) => ({ ...part, executor: part.executor ?? ROLES[part.role].executor }))
+    .filter(({ executor }) => !executorsWithAdapter.includes(executor))
+    .map(({ id, role, executor }) => `part "${id}": the role "${role}" belongs to executor "${executor}", which has no adapter`);
 }

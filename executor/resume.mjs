@@ -1,21 +1,24 @@
 #!/usr/bin/env node
-// node executor/resume.mjs <execution> [--redo <part>]... [--ignore-limit]
+// node executor/resume.mjs <execution> [--redo <part>]... [--ignore-limit] [--max-parallel <n>]
 // Continues an execution that stopped, with the plan it stored. Same exit codes as run.mjs:
-// 0 all ready, 1 failed, blocked, was interrupted or had an infrastructure error, 3 stopped by the quota,
+// 0 all ready, 1 failed, blocked, was interrupted or had an infrastructure error, 3 stopped by the quota, 4 stopped by the budget,
 // 2 wrong usage or resume refused (execution already finished, no plan, plan that does not match the record).
 import { parseArgs } from "node:util";
 import { resumeExecution } from "./execution/resumeExecution.mjs";
+import { MAX_PARALLEL_OPTION, maxParallelFromOptions } from "./control/maxParallelOption.mjs";
+import { ownerFolder } from "./owner/ownerFolder.mjs";
+import { readPolicy } from "./owner/policyFile.mjs";
 import { buildAdapters } from "./buildAdapters.mjs";
 import { refuse, runExecutorCommand } from "./runExecutorCommand.mjs";
 
-const USAGE = "Usage: node executor/resume.mjs <execution> [--redo <part>]... [--ignore-limit]";
+const USAGE = "Usage: node executor/resume.mjs <execution> [--redo <part>]... [--ignore-limit] [--max-parallel <n>]";
 
 async function main() {
   let args;
   try {
     args = parseArgs({
       allowPositionals: true,
-      options: { redo: { type: "string", multiple: true, default: [] }, "ignore-limit": { type: "boolean", default: false } },
+      options: { redo: { type: "string", multiple: true, default: [] }, "ignore-limit": { type: "boolean", default: false }, ...MAX_PARALLEL_OPTION },
     });
   } catch (error) {
     return refuse(`${error.message}\n${USAGE}`);
@@ -23,11 +26,12 @@ async function main() {
   const [id, ...extra] = args.positionals;
   if (!id || extra.length > 0) return refuse(USAGE);
 
-  await runExecutorCommand(({ repoRoot, tempFolder, executionsFolder, signal, warn, onFinish }) =>
+  await runExecutorCommand(async ({ repoRoot, tempFolder, executionsFolder, signal, warn, onFinish }) =>
     resumeExecution({
       id,
       redo: args.values.redo,
       ignoreLimit: args.values["ignore-limit"],
+      maxConcurrent: maxParallelFromOptions(args.values) ?? (await readPolicy(ownerFolder())).maxParallel ?? undefined,
       repoRoot,
       tempFolder,
       executionsFolder,

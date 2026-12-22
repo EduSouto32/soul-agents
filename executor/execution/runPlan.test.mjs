@@ -509,7 +509,7 @@ test("the part stopped by quota records the reason in the summary and stays pend
   );
   const [a, b, c] = ["a", "b", "c"].map((id) => record.parts.find((part) => part.id === id));
   assert.deepEqual([a.state, b.state, c.state], ["pending", "pending", "pending"]);
-  assert.equal(a.summary, "Gemini at the quota limit, and the reserve opencode is unavailable");
+  assert.equal(a.summary, "Gemini at the quota limit, and no reserve can take it (opencode, codex)");
   assert.match(b.summary, /waits for "a", pending because of the quota/);
   assert.match(c.summary, /waits for "b", pending because of the quota/);
   assert.deepEqual([a.attempts, b.attempts, c.attempts], [0, 0, 0]);

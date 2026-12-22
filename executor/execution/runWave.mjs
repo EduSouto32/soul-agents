@@ -16,9 +16,10 @@ export const MAX_CONCURRENT_PARTS = 8;
  * @param {{
  *   choices: ({ part: import("../plan/validatePlan.mjs").Part } & import("./chooseExecutor.mjs").Choice)[], context: object
  * }} data each part comes with the executor chosen for it. context: execution, check, repoRoot, integrationBranch, tempFolder, executionFolder, writer, gitQueue,
- *   adapters, warn, notes (list that receives what the owner needs to see), and optionally signal, maxConcurrent,
+ *   adapters, meter, warn, notes (list that receives what the owner needs to see), and optionally signal, maxConcurrent,
  *   adapterTimeoutMs, checkTimeoutMs, runCheck, reviewer, reviewerTimeoutMs
  * An infrastructure error (record, worktree, git) propagates after the parts already in progress finish; no new one starts.
+ * @returns {Promise<string | null>} why the budget held parts of this wave (they stay pending), or null
  */
 export async function runWave({ choices, context }) {
   await mkdir(path.join(context.executionFolder, LOGS_FOLDER), { recursive: true });
@@ -38,15 +39,26 @@ export async function runWave({ choices, context }) {
     }
   }
   const started = new Set();
+  let heldByBudget = null;
   try {
-    await runWithLimit(jobs, context.maxConcurrent ?? MAX_CONCURRENT_PARTS, (job) => {
-      if (context.signal?.aborted) return undefined; // interrupted before starting: stays pending
+    await runWithLimit(jobs, context.maxConcurrent ?? MAX_CONCURRENT_PARTS, async (job) => {
+      if (context.signal?.aborted) return; // interrupted before starting: stays pending
+      const reason = await context.meter.startPart(job.part.id);
+      if (reason) {
+        heldByBudget = reason;
+        return;
+      }
       started.add(job);
-      return runJob(job, context);
+      try {
+        await runJob(job, context);
+      } finally {
+        context.meter.endPart(job.part.id);
+      }
     });
   } finally {
     await removeUnusedWorktrees(jobs.filter((job) => job.worktree && !started.has(job)), context);
   }
+  return heldByBudget;
 }
 
 /** Interruption or infrastructure error: the worktree of whoever did not even start has no work and leaves. */
@@ -83,13 +95,13 @@ async function runJob({ part, executor, switchReason, worktree, creationFailure 
         integrationBranch: context.integrationBranch,
         repoRoot: context.repoRoot,
         tempFolder: context.tempFolder,
-        adapter: context.adapters[executor],
+        adapter: context.meter.measure(context.adapters[executor], { part: part.id, attempt, executor }),
         gitQueue: context.gitQueue,
         signal: context.signal,
         adapterTimeoutMs: context.adapterTimeoutMs,
         checkTimeoutMs: context.checkTimeoutMs,
         runCheck: context.runCheck,
-        reviewer: context.reviewer,
+        reviewer: context.reviewer && context.meter.measure(context.reviewer, { part: part.id, attempt, executor: "reviewer" }),
         reviewerTimeoutMs: context.reviewerTimeoutMs,
       });
   if (outcome.note) context.notes.push(`${part.id}: ${outcome.note}`);

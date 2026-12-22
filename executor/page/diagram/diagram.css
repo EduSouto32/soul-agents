@@ -1,0 +1,9 @@
+/* Boxes placed over an SVG with the arrows between them. */
+.flow-canvas { position: relative; }
+.flow-canvas svg { position: absolute; inset: 0; }
+.flow-arrow { fill: none; stroke: var(--work); stroke-width: 2; }
+.flow-arrow.off { stroke: var(--line); stroke-width: 1.5; }
+.flow-arrow.back { stroke-dasharray: 6 4; }
+#head path { fill: var(--work); } #head-off path { fill: var(--line); }
+.flow-node { position: absolute; padding: 0; border: 0; background: none; color: var(--text); font: inherit; transition: opacity 160ms ease-out; }
+button.flow-node { cursor: pointer; }

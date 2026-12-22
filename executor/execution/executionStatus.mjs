@@ -5,16 +5,19 @@
 export const CODE_ALL_DONE = 0;
 export const CODE_FAILED_OR_BLOCKED = 1;
 export const CODE_STOPPED_BY_QUOTA = 3;
+export const CODE_STOPPED_BY_BUDGET = 4;
 
 /**
  * Interruption and infrastructure error outweigh the quota: the execution did not finish what it could.
- * @param {{ stoppedByQuota: boolean, interrupted?: boolean, infraError?: boolean, states: string[], finalCheck: { green: boolean } | null }} data
- * @returns {{ status: "completed" | "incomplete" | "interrupted" | "stopped-by-quota", code: number }}
+ * @param {{ stoppedByQuota: boolean, stoppedByBudget?: boolean, interrupted?: boolean, infraError?: boolean, states: string[], finalCheck: { green: boolean } | null }} data
+ * @returns {{ status: "completed" | "incomplete" | "interrupted" | "stopped-by-quota" | "stopped-by-budget", code: number }}
  */
-export function executionStatus({ stoppedByQuota, interrupted = false, infraError = false, states, finalCheck }) {
+export function executionStatus({ stoppedByQuota, stoppedByBudget = false, interrupted = false, infraError = false, states, finalCheck }) {
   if (interrupted) return { status: "interrupted", code: CODE_FAILED_OR_BLOCKED };
   if (infraError) return { status: "incomplete", code: CODE_FAILED_OR_BLOCKED };
-  if (stoppedByQuota && states.every((state) => state === "done" || state === "pending")) return { status: "stopped-by-quota", code: CODE_STOPPED_BY_QUOTA };
+  const onlyWaiting = states.every((state) => state === "done" || state === "pending");
+  if (stoppedByBudget && onlyWaiting) return { status: "stopped-by-budget", code: CODE_STOPPED_BY_BUDGET };
+  if (stoppedByQuota && onlyWaiting) return { status: "stopped-by-quota", code: CODE_STOPPED_BY_QUOTA };
   if (states.every((state) => state === "done") && finalCheck?.green === true) {
     return { status: "completed", code: CODE_ALL_DONE };
   }

@@ -3,13 +3,15 @@ import { resolveBase } from "../worktrees/resolveBase.mjs";
 import { executionStatus } from "./executionStatus.mjs";
 
 export const INTERRUPTION_REASON = "interrupted by signal";
+export const STOP_REASON = "stopped by the owner";
 
 /**
  * A part left "running" because its outcome could not be saved becomes failed; then writes the final situation.
  * If even that is not possible, the error propagates: there is no record left to write to.
  */
 export async function closeExecution({
-  id, executionFolder, integrationBranch, baseSha, writer, repoRoot, stoppedByQuota, finalCheck, infraError, notes, interrupted, now,
+  id, executionFolder, integrationBranch, baseSha, writer, repoRoot, stoppedByQuota, stoppedByBudget, finalCheck, infraError, notes,
+  interrupted, interruptionReason = INTERRUPTION_REASON, now,
 }) {
   const uniqueNotes = [...new Set(notes)];
   try {
@@ -19,10 +21,10 @@ export async function closeExecution({
       });
     }
     const { status, code } = executionStatus({
-      stoppedByQuota, interrupted, infraError: infraError !== null,
+      stoppedByQuota, stoppedByBudget, interrupted, infraError: infraError !== null,
       states: writer.record().parts.map((part) => part.state), finalCheck,
     });
-    const reason = infraError ? `infrastructure error: ${infraError.message}` : interrupted ? INTERRUPTION_REASON : null;
+    const reason = infraError ? `infrastructure error: ${infraError.message}` : interrupted ? interruptionReason : null;
     const sha = await integrationSha(repoRoot, integrationBranch);
     await writer.append({
       integration: integrationBranch && { branch: integrationBranch, base: baseSha, sha },

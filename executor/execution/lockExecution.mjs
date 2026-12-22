@@ -18,7 +18,7 @@ export function processIsAlive(pid) {
 }
 
 /** @returns {{ pid: number, token: string } | null} null when empty, unreadable or outside the format */
-function readOwner(text) {
+export function readOwner(text) {
   try {
     const owner = JSON.parse(text);
     return Number.isInteger(owner?.pid) && owner.pid > 0 && typeof owner?.token === "string" && owner.token ? owner : null;

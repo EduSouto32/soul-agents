@@ -95,7 +95,9 @@ Review the file tree you created as the strictest reviewer would: single respons
 
 ## Agents
 
-For now, do not use your own subagents (explorer, implementer, tester, reviewer), Gemini or OpenCode, and do not run the executor: do the work directly. They stay off until the owner reviews their cost.
+For now, do not use your own subagents (explorer, implementer, tester, reviewer), Gemini, OpenCode or Codex, and do not run the executor: do the work directly. They stay off until the owner reviews their cost.
+
+`alma` (the `alma` skill, or `node ~/soul-agents/executor/alma.mjs`) is the one entry to the executor; every command is in `~/soul-agents/docs/alma.md`. While the agents are off, only `run` and `resume` wait for the owner's direct request: they are the ones that start agents. Looking is always allowed (`status`, `report`, `dry-run`, `editor`, `watch`, `spend`, `usage`), and before a `run`, show the owner the `dry-run`.
 
 ## Sessions
 

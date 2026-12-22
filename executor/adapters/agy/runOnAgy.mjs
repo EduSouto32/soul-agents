@@ -12,6 +12,7 @@ import { buildArguments } from "./buildArguments.mjs";
 import { buildPrompt } from "../shared/buildPrompt.mjs";
 import { roleMode } from "../shared/roleMode.mjs";
 import { WRITE_TIMEOUT_MS, READ_TIMEOUT_MS } from "../shared/timeouts.mjs";
+import { readJsonUsage } from "../../usage/readJsonUsage.mjs";
 import { runProcess } from "../shared/runProcess.mjs";
 import { validateRecordOutsideFolder } from "../shared/validateRecordOutsideFolder.mjs";
 
@@ -19,14 +20,14 @@ import { validateRecordOutsideFolder } from "../shared/validateRecordOutsideFold
  * @param {{ role: string, task: string, done: string, startPaths?: string[], files?: string[] }} part
  * @param {{
  *   folder: string, logFile: string, timeoutMs?: number, command?: string, signal?: AbortSignal,
- *   processRunner?: typeof runProcess, readStatus?: (folder: string) => Promise<string>
+ *   processRunner?: typeof runProcess, onUsage?: (usage: import("../../usage/tokens.mjs").Usage | null) => void, readStatus?: (folder: string) => Promise<string>
  * }} options folder is where Gemini works; logFile is the file with the full output (the schema goes next to it, in <logFile>.schema.json)
  * @returns {Promise<{ mode: string, status: string, summary: string, pending: string, logFile: string, unrequestedFiles: string[] }>}
  * @throws {AdapterTimeoutError | AdapterOutputError | AdapterResponseError}
  */
 export async function runOnAgy(part, {
   folder, logFile, timeoutMs, command = "agy", signal,
-  processRunner = runProcess, readStatus = readFolderStatus,
+  processRunner = runProcess, onUsage, readStatus = readFolderStatus,
 }) {
   const mode = roleMode(part.role);
   const deadline = timeoutMs ?? (mode === "read" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
@@ -38,6 +39,7 @@ export async function runOnAgy(part, {
   const statusBefore = mode === "read" ? await readStatus(folder) : null;
 
   const output = await processRunner({ command, args, cwd: folder, timeoutMs: deadline, logFile, signal });
+  onUsage?.(readJsonUsage(output.stdout));
 
   // In read mode the --mode plan does not prevent writes: what changed without being asked goes in the result and also in the error, if agy failed.
   const changed = async () => (mode === "read" ? unrequestedFiles(statusBefore, await readStatus(folder)) : []);

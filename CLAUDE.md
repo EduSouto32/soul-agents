@@ -97,6 +97,8 @@ Review the file tree you created as the strictest reviewer would: single respons
 
 For now, do not use your own subagents (explorer, implementer, tester, reviewer), Gemini or OpenCode, and do not run the executor: do the work directly. They stay off until the owner reviews their cost.
 
+`alma` (the `alma` skill, or `node ~/soul-agents/executor/alma.mjs`) is the one entry to the executor; every command is in `~/soul-agents/docs/alma.md`. While the agents are off, only `run` and `resume` wait for the owner's direct request: they are the ones that start agents. Looking is always allowed (`status`, `report`, `dry-run`, `editor`, `watch`, `spend`, `usage`), and before a `run`, show the owner the `dry-run`.
+
 ## Sessions
 
 One session per topic, and one per delivery in a multi-phase plan: after a delivery's commit, save where you stopped in memory and tell the owner, in one line, to `/clear` before the next. Chaining deliveries resends all previous context with every message. When the topic changes or context piles up, save decisions and pending work in memory and suggest `/compact` with a focus, or a new session.

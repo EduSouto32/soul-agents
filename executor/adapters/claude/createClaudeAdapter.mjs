@@ -21,7 +21,7 @@ import { runClaudeWithSchema } from "./runClaudeWithSchema.mjs";
  * @returns {(
  *   part: { role: string, task: string, done: string, startPaths?: string[], files?: string[] },
  *   options: { folder: string, logFile: string, timeoutMs?: number, command?: string, signal?: AbortSignal,
- *             processRunner?: Function, readStatus?: (folder: string) => Promise<string> },
+ *             processRunner?: Function, onUsage?: Function, readStatus?: (folder: string) => Promise<string> },
  * ) => Promise<{ mode: string, status: string, summary: string, pending: string, logFile: string, unrequestedFiles: string[] }>}
  */
 export function createClaudeAdapter({ agent, check, standardPath }) {
@@ -30,7 +30,7 @@ export function createClaudeAdapter({ agent, check, standardPath }) {
   const notice = buildClaudeNotice({ hasTerminal, check });
 
   return async function runOnClaude(part, {
-    folder, logFile, timeoutMs, command, signal, processRunner, readStatus = readFolderStatus,
+    folder, logFile, timeoutMs, command, signal, processRunner, onUsage, readStatus = readFolderStatus,
   }) {
     const mode = roleMode(part.role);
     const deadline = timeoutMs ?? (mode === "read" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
@@ -41,7 +41,7 @@ export function createClaudeAdapter({ agent, check, standardPath }) {
     try {
       const { structuredOutput } = await runClaudeWithSchema(
         { agent, prompt: buildPrompt(part, mode, notice), schema: RESPONSE_SCHEMA, check, standardPath },
-        { folder, logFile, timeoutMs: deadline, command, signal, processRunner },
+        { folder, logFile, timeoutMs: deadline, command, signal, processRunner, onUsage },
       );
       const reason = invalidResponseReason(structuredOutput);
       if (reason) throw new AdapterResponseError("claude", reason, logFile);

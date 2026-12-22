@@ -142,3 +142,8 @@ test("accepts the same file in parts in sequence, even indirectly", () => {
   ];
   assert.deepEqual(validatePlan(plan(parts)).waves, [["a"], ["b"], ["c"]]);
 });
+
+test("plan.playbook is an id, and optional", () => {
+  assert.equal(validatePlan(plan(undefined, { playbook: "cascade" })).valid, true);
+  assert.match(validatePlan(plan(undefined, { playbook: "Not an id" })).errors[0], /plan\.playbook/);
+});

@@ -12,14 +12,14 @@ import { runClaudeWithSchema } from "./runClaudeWithSchema.mjs";
  * @param {{ agent: import("../../agents/validateAgent.mjs").Agent, standardPath: string }} config
  * @returns {(
  *   request: { part: { task: string, done: string, files?: string[] }, diff: string, mode: "normal" | "adversarial" | "re-review", previousFindings?: Finding[] },
- *   options: { folder: string, logFile: string, timeoutMs?: number, command?: string, signal?: AbortSignal, processRunner?: Function },
+ *   options: { folder: string, logFile: string, timeoutMs?: number, command?: string, signal?: AbortSignal, processRunner?: Function, onUsage?: Function },
  * ) => Promise<{ verdict: "PASSED" | "FAILED" | "NOT_PROVEN", findings: Finding[], notChecked: string }>}
  */
 export function createClaudeReviewer({ agent, standardPath }) {
-  return async function reviewOnClaude(request, { folder, logFile, timeoutMs, command, signal, processRunner }) {
+  return async function reviewOnClaude(request, { folder, logFile, timeoutMs, command, signal, processRunner, onUsage }) {
     const { structuredOutput } = await runClaudeWithSchema(
       { agent, prompt: buildReviewPrompt(request), schema: REVIEW_SCHEMA, standardPath },
-      { folder, logFile, timeoutMs, command, signal, processRunner },
+      { folder, logFile, timeoutMs, command, signal, processRunner, onUsage },
     );
     const reason = invalidReviewReason(structuredOutput);
     if (reason) throw new AdapterResponseError("claude", reason, logFile);

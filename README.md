@@ -11,12 +11,12 @@ The standard here is opinionated (world-class, one responsibility per file, CQRS
 | Folder | What it is |
 |---|---|
 | `CLAUDE.md` | The standard: code quality (one responsibility per file, CQRS, front end by feature, tests in `__tests__/`), design, agent workflow, one session per topic, and the working laws (done means proven, surgical changes, backup before destructive operations). |
-| `skills/` | Generic skills (backend use case, front-end feature, screen design with the habits to avoid, screen review, interface motion and its audit), linked into Claude, Codex, Gemini/Antigravity and Copilot. What belongs to one project stays in that project. |
+| `skills/` | Generic skills (backend use case, front-end feature, screen design with the habits to avoid, screen review, interface motion and its audit, and `alma`), linked into Claude, Codex, Gemini/Antigravity and Copilot. What belongs to one project stays in that project. |
 | `agents/` | The source of the agents, in a neutral format (`name`, `description`, `tools`, `size`): `explorer`, `implementer`, `reviewer`, `tester`. Edit them here. |
-| `docs/` | Operational detail that does not need to be in every message: today, the agent workflow (`docs/orchestration.md`), read on demand. |
+| `docs/` | Operational detail that does not need to be in every message: the agent workflow (`docs/orchestration.md`), read on demand, and the guide to `alma` (`docs/alma.md`). |
 | `claude/agents/` | The agents in Claude Code format, generated from `agents/` by `executor/generateAgents.mjs`. Do not edit. |
 | `standards/` | The sync and the installer: they generate the copies, link the Claude accounts, and run at every session. |
-| `executor/` | The soul-agents' own orchestration executor: the plan format and its validator, the agent generator, direct calls to Gemini and OpenCode, and the commands that run a plan with Gemini and Claude, with automatic review, resume, approve and promote the result. |
+| `executor/` | The soul-agents' own orchestration executor: the plan format and its validator, the agent generator, direct calls to Gemini and OpenCode, and the commands that run a plan with Gemini and Claude, with automatic review, resume, approve and promote the result. `alma.mjs` is the one entry to all of it. |
 | `install.mjs` | Prepares a new machine. |
 
 ## How it looks on a machine
@@ -78,10 +78,10 @@ The full example is in `executor/plan/example.json`. Each part has `id`, `role`,
 To run a plan, inside the project repository:
 
 ```
-node ~/soul-agents/executor/run.mjs plan.json [--base <ref>] [--ignore-limit]
+node ~/soul-agents/executor/run.mjs plan.json [--base <ref>] [--ignore-limit] [--max-calls <n>] [--max-cost-usd <n>] [--max-parallel <n>]
 ```
 
-Each wave runs up to 8 parts at once, each in its own worktree. What passes the `check` is joined on the branch `soul-agents/<execution>/_integration`; your branch changes only when you choose to promote. Who runs each part and the review are described below. The record (`execution.json`) and the logs live in `<repo>.executions/<execution>/`, next to the repository. Exit codes: 0 all ready, 1 something failed, got blocked or was interrupted, 2 wrong usage or plan refused, 3 stopped by the quota (`--ignore-limit` does not read the quota and is recorded in the record).
+Each wave runs up to 8 parts at once, each in its own worktree. What passes the `check` is joined on the branch `soul-agents/<execution>/_integration`; your branch changes only when you choose to promote. Who runs each part and the review are described below. The record (`execution.json`) and the logs live in `<repo>.executions/<execution>/`, next to the repository. Exit codes: 0 all ready, 1 something failed, got blocked or was interrupted, 2 wrong usage or plan refused, 3 stopped by the quota (`--ignore-limit` does not read the quota and is recorded in the record), 4 stopped by the budget.
 
 - The role says who executes, as in the table in `CLAUDE.md`: `explore` alternates in plan order between Gemini and OpenCode (without OpenCode available, it stays with Gemini); `front` and `mechanical` go to Gemini; `rule` goes to the implementer; `data-tests` goes to the tester. Read-only parts declare no files. For `rule` and `data-tests`, where an error loses data, `review: true` is required.
 - Who runs: Gemini through `agy`, with the model fixed per mode in `executor/adapters/agy/agyModels.mjs` (Hydrogen for reading, Neon for writing); OpenCode through `opencode` in private mode (read-only, fixed private model, no terminal, writes, network or secret reads, with an isolated `XDG_CONFIG_HOME` in a temporary folder deleted at the end; no system sandbox: a change that shows in the part folder's `git status` fails the part, but a file ignored by Git or outside that folder does not show up); and the implementer, the tester and the reviewer through `claude` in restricted mode, with only the plan's `check` and read-only git in the terminal. What Claude receives as its standard is a copy of `CLAUDE.md`, written to a temporary system folder and deleted at the end, whether it finished normally or was interrupted (if removal fails, it only warns, and the result and exit code stay as they are).
@@ -92,6 +92,27 @@ Each wave runs up to 8 parts at once, each in its own worktree. What passes the 
 - Waves are not written by hand: they come from `dependsOn`. Each part enters the first wave after the ones it waits for.
 - Two parts that can run together (neither waits for the other, not even indirectly) do not touch the same file, even if they fall in different waves.
 - Cycles, duplicate ids, unknown fields, absolute paths or paths with `..`, and secret files (`.env`, keys and certificates) are refused. All errors are reported at once.
+
+### One command for everything: `alma`
+
+```
+node ~/soul-agents/executor/alma.mjs <command>
+```
+
+The `alma` skill maps the owner's words to it (`/alma report`). The usual path:
+
+| Command | What it does |
+|---|---|
+| `editor` | Shows the eleven playbooks (ways to split a kind of work) as flowcharts, to choose from and change. |
+| `scaffold <playbook> --to plan.json` | Writes the first plan, to fill in. |
+| `dry-run plan.json --html` | Draws the plan before it runs: who takes each part, what waits for what, calls and cost. |
+| `run plan.json --max-calls 20` | Runs it. |
+| `watch` | The same drawing, live, in the browser. |
+| `status`, `report` | Where it stands; what each part did and spent. |
+| `skip`, `add`, `resume` | Change the plan and go on. |
+| `promote <execution> <branch>` | Takes the result to your branch. |
+
+It also stops an execution, limits it, records decisions, shows the quota and what the current session spent, checks the machine, and has modes that say how much may be delegated without asking (off by default). **[The alma guide](docs/alma.md) has every command, the pages, the playbooks and the modes.** `validate`, `run`, `resume`, `approve`, `promote` and `usage` (the quota) are the scripts described here, with the same arguments and exit codes.
 
 ### Calling an AI directly
 
@@ -127,4 +148,4 @@ New skill: a folder in `skills/` with a `SKILL.md`. Only what serves any project
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The playbooks are adapted from alethe-orchestrate-skill, also MIT: see [the notice](executor/playbooks/NOTICE).

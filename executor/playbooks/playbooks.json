@@ -1,0 +1,410 @@
+{
+  "playbooks": {
+    "complete": {
+      "name": "Complete",
+      "goal": "One adaptive flow: the kind of each unit picks its role, and a failure moves it to a stronger one.",
+      "pickWhen": "You want one default that adapts to each unit.",
+      "avoidWhen": "A specialized playbook clearly fits better.",
+      "saves": "Each unit runs on the cheapest role that fits it.",
+      "phases": [
+        {
+          "id": "plan",
+          "who": "lead",
+          "does": "Split the task into bounded units and give each one its role. A narrow task stops here: do it yourself and run the check."
+        },
+        {
+          "id": "read",
+          "who": "parts",
+          "role": "explore",
+          "count": 2,
+          "does": "One question per part.",
+          "if": "something is still unknown",
+          "returns": "The answer with file:line evidence."
+        },
+        {
+          "id": "settle",
+          "who": "lead",
+          "does": "Read the answers in the report and write the parts that change code; put them in with add, then resume.",
+          "continues": true
+        },
+        {
+          "id": "build",
+          "who": "parts",
+          "role": "mechanical",
+          "count": 2,
+          "does": "One unit per part. Use rule, with review: true, where an error loses data.",
+          "later": true
+        },
+        {
+          "id": "review",
+          "who": "executor",
+          "does": "The reviewer reads the diff of each part with review: true; a FAILED goes back once to whoever wrote it, then to a re-review."
+        },
+        {
+          "id": "escalate",
+          "who": "lead",
+          "does": "Skip the failed part and add the same task with role rule, with the failure excerpt in it; then resume.",
+          "if": "a part failed",
+          "limit": "Once per unit; then the owner decides.",
+          "then": "review"
+        }
+      ]
+    },
+    "direct": {
+      "name": "Direct",
+      "goal": "Finish it yourself, without orchestration.",
+      "pickWhen": "The task is narrow and clear, up to about 3 files.",
+      "avoidWhen": "There is real independent work to split.",
+      "saves": "No briefing, and no second reader of the same files.",
+      "phases": [
+        {
+          "id": "do",
+          "who": "lead",
+          "does": "Make the change and run the checks yourself; no agents.",
+          "gate": "The check passes."
+        },
+        {
+          "id": "consult",
+          "who": "lead",
+          "does": "Take the failure summary and the diff to the panel skill; ask for a diagnosis, not a rewrite.",
+          "if": "the check failed twice",
+          "then": "do"
+        }
+      ]
+    },
+    "plan-execute": {
+      "name": "Plan, then execute",
+      "goal": "The lead writes the steps once; agents carry them out in order.",
+      "pickWhen": "One feature built in sequential steps.",
+      "avoidWhen": "The steps are obvious; use direct.",
+      "saves": "The strong model is spent on planning only.",
+      "next": "review-gate",
+      "phases": [
+        {
+          "id": "plan",
+          "who": "lead",
+          "does": "Write one part per step, each with its files and the criterion that proves it, chained by dependsOn."
+        },
+        {
+          "id": "step",
+          "who": "parts",
+          "role": "mechanical",
+          "count": 3,
+          "does": "One step per part. Use rule, with review: true, where an error loses data.",
+          "chain": true
+        },
+        {
+          "id": "check",
+          "who": "executor",
+          "does": "Runs the plan's check on each part; a failed one stops there with its log."
+        },
+        {
+          "id": "replan",
+          "who": "lead",
+          "does": "Rewrite only the failing step from the failure summary: skip it with the steps that wait for it, add them back corrected, and resume.",
+          "if": "a part failed",
+          "then": "step"
+        }
+      ]
+    },
+    "plan-big-execute-small": {
+      "name": "Plan big, execute small",
+      "goal": "The lead only splits and concludes; the agents do all the reading.",
+      "pickWhen": "Read-heavy work with up to about 10 independent units: auditing modules, checking facts, triaging logs.",
+      "avoidWhen": "The task is narrow, or the raw material itself needs strong judgment.",
+      "saves": "The reading is billed to the light models, not to the lead.",
+      "source": "https://github.com/anthropics/claude-cookbooks/blob/main/managed_agents/CMA_plan_big_execute_small.ipynb",
+      "phases": [
+        {
+          "id": "decompose",
+          "who": "lead",
+          "does": "Split the question into independent units, one brief each, saying what to return. Do not read the raw material yourself."
+        },
+        {
+          "id": "investigate",
+          "who": "parts",
+          "role": "explore",
+          "count": 4,
+          "does": "One unit per part, up to 8 at once; never one unit across several parts.",
+          "returns": "The answer, its evidence as file:line, and what remains uncertain.",
+          "gate": "The evidence supports each answer."
+        },
+        {
+          "id": "follow-up",
+          "who": "lead",
+          "does": "Add one part with a focused question, and resume.",
+          "if": "an answer is weak",
+          "limit": "One follow-up per unit.",
+          "then": "investigate"
+        },
+        {
+          "id": "synthesize",
+          "who": "lead",
+          "does": "Answer from the reports alone."
+        }
+      ]
+    },
+    "scout-then-build": {
+      "name": "Scout, then build",
+      "goal": "Light read-only scouts map the code; then one agent writes the change.",
+      "pickWhen": "Unfamiliar code with much to read and little to write.",
+      "avoidWhen": "You already know which files change.",
+      "saves": "Scouts hand back short summaries instead of raw files in your context.",
+      "next": "review-gate",
+      "phases": [
+        {
+          "id": "brief",
+          "who": "lead",
+          "does": "Name the areas to map, one scout per area."
+        },
+        {
+          "id": "scout",
+          "who": "parts",
+          "role": "explore",
+          "count": 3,
+          "does": "One area per scout.",
+          "returns": "A short summary with file:line pointers.",
+          "gate": "The reports agree."
+        },
+        {
+          "id": "settle",
+          "who": "lead",
+          "does": "Settle only the contradiction, from the cited lines.",
+          "if": "two reports disagree"
+        },
+        {
+          "id": "plan",
+          "who": "lead",
+          "does": "A part does not see what another one answered: write what the scouts found into the task of a new part, add it and resume."
+        },
+        {
+          "id": "build",
+          "who": "parts",
+          "role": "mechanical",
+          "count": 1,
+          "does": "Implement the change. Use rule, with review: true, where an error loses data.",
+          "later": true
+        },
+        {
+          "id": "check",
+          "who": "executor",
+          "does": "Runs the plan's check on each part; a failed one stops there with its log."
+        }
+      ]
+    },
+    "advisor-escalation": {
+      "name": "Advisor on call",
+      "goal": "An agent does the work and stops at the hard decisions, which go to a strong advisor.",
+      "pickWhen": "A long, mostly mechanical task with a few hard calls.",
+      "avoidWhen": "Every step is hard; use plan-execute with role rule.",
+      "saves": "The strong model answers a few questions instead of doing the work.",
+      "source": "https://claude.com/blog/the-advisor-strategy",
+      "next": "review-gate",
+      "phases": [
+        {
+          "id": "brief",
+          "who": "lead",
+          "does": "Hand the task to one part and name, in it, the decisions at which it must stop as BLOCKED."
+        },
+        {
+          "id": "execute",
+          "who": "parts",
+          "role": "mechanical",
+          "count": 1,
+          "does": "Work until done, stuck, or about to make a decision that is hard to reverse; then stop and say which.",
+          "returns": "The status, the decision needed and the options considered."
+        },
+        {
+          "id": "advise",
+          "who": "lead",
+          "does": "Take only the status and the cited files to the panel skill; a one-way decision goes to the owner.",
+          "if": "the part is blocked",
+          "limit": "At most 3 consults per task."
+        },
+        {
+          "id": "continue",
+          "who": "lead",
+          "does": "Skip the blocked part, add it back with the decision written in the task, and resume.",
+          "continues": true,
+          "then": "execute"
+        }
+      ]
+    },
+    "cascade": {
+      "name": "Cascade",
+      "goal": "Try the light agent first and move up only when an automatic check fails.",
+      "pickWhen": "A mechanical change with an automatic check: tests, types or a linter.",
+      "avoidWhen": "There is no automatic check; an agent saying it is done is not one.",
+      "saves": "Most changes never reach the stronger model; the gain vanishes when retries pile up.",
+      "source": "https://arxiv.org/abs/2305.05176",
+      "next": "review-gate",
+      "phases": [
+        {
+          "id": "brief",
+          "who": "lead",
+          "does": "Write the task and choose the check that decides."
+        },
+        {
+          "id": "try-light",
+          "who": "parts",
+          "role": "mechanical",
+          "count": 1,
+          "does": "Make the change.",
+          "gate": "The check passes."
+        },
+        {
+          "id": "try-strong",
+          "who": "lead",
+          "does": "Skip the failed part and add the same task with role rule and review: true, starting from the failure excerpt; then resume.",
+          "if": "the check failed"
+        },
+        {
+          "id": "finish",
+          "who": "lead",
+          "does": "Do it yourself, or report the failure with both logs.",
+          "if": "the check failed again"
+        }
+      ]
+    },
+    "parallel-worktrees": {
+      "name": "Parallel worktrees",
+      "goal": "Independent modules written at the same time, each in its own worktree.",
+      "pickWhen": "Truly independent modules, with separate files and agreed interfaces.",
+      "avoidWhen": "The units share files, or one needs the other's output.",
+      "saves": "Time, not tokens: each agent reads its own slice again.",
+      "next": "review-gate",
+      "phases": [
+        {
+          "id": "plan",
+          "who": "lead",
+          "does": "Give each part its own files and fix the interfaces between them before anyone writes."
+        },
+        {
+          "id": "build",
+          "who": "parts",
+          "role": "mechanical",
+          "count": 3,
+          "does": "One unit per part, 2 to 4 parts. Use front for screens and rule where an error loses data."
+        },
+        {
+          "id": "integrate",
+          "who": "executor",
+          "does": "Joins the parts on the integration branch and runs the check on the whole.",
+          "gate": "The final check is green."
+        },
+        {
+          "id": "replan",
+          "who": "lead",
+          "does": "Skip and add back only the slice that failed, then resume.",
+          "if": "the final check failed",
+          "then": "build"
+        }
+      ]
+    },
+    "best-of-n": {
+      "name": "Best of N",
+      "goal": "Several isolated attempts at the same change; the best one is promoted.",
+      "pickWhen": "A hard, ambiguous, high-stakes fix, where paying several times over is acceptable.",
+      "avoidWhen": "Cost matters more than the extra reliability.",
+      "saves": "Nothing: it costs about N times as much and buys reliability.",
+      "next": "review-gate",
+      "phases": [
+        {
+          "id": "brief",
+          "who": "lead",
+          "does": "Write one plan with one part, and run it 2 or 3 times from the same base: each run is its own execution."
+        },
+        {
+          "id": "attempt",
+          "who": "parts",
+          "role": "rule",
+          "count": 1,
+          "does": "One full attempt. Two attempts at the same files cannot share a plan, so each execution has one."
+        },
+        {
+          "id": "check",
+          "who": "executor",
+          "does": "Runs the plan's check on each part; a failed one stops there with its log."
+        },
+        {
+          "id": "judge",
+          "who": "lead",
+          "does": "Compare the diffs of the executions that passed; use the panel skill if it is close. Promote one, and mark the parts of the others as discarded."
+        }
+      ]
+    },
+    "review-gate": {
+      "name": "Review gate",
+      "goal": "A quick triage decides whether a review is worth it; the strong look is spent on real bugs.",
+      "pickWhen": "A finished diff before it reaches the main branch.",
+      "avoidWhen": "The diff is trivial, such as a rename or a comment.",
+      "saves": "Only the diffs worth it are reviewed.",
+      "source": "https://github.com/anthropics/claude-code/blob/main/plugins/code-review/commands/code-review.md",
+      "phases": [
+        {
+          "id": "triage",
+          "who": "lead",
+          "does": "Skip a trivial diff; otherwise list the paths that need a review, and save the diff to a file."
+        },
+        {
+          "id": "conventions",
+          "who": "lead",
+          "does": "Send the diff to the reviewer agent: does it meet the plan and the repository's conventions?",
+          "returns": "Findings with file:line and the rule each one breaks."
+        },
+        {
+          "id": "bugs",
+          "who": "lead",
+          "does": "Send it again in adversarial mode, looking only for real bugs, failure scenarios and weakened tests.",
+          "returns": "Findings with file:line and a failure scenario."
+        },
+        {
+          "id": "validate",
+          "who": "lead",
+          "does": "Confirm or reject each finding against the code.",
+          "gate": "No confirmed finding is left."
+        },
+        {
+          "id": "fix",
+          "who": "lead",
+          "does": "Fix the confirmed findings only, or add a part for them.",
+          "if": "confirmed findings are left",
+          "limit": "At most 2 rounds; then the owner decides.",
+          "then": "validate"
+        }
+      ]
+    },
+    "audit-at-scale": {
+      "name": "Audit at scale",
+      "goal": "Light agents check many similar items; only the hits get a more careful look.",
+      "pickWhen": "Dozens or hundreds of similar items: endpoints, migrations, dependencies.",
+      "avoidWhen": "There are fewer than about 10 items; use plan-big-execute-small.",
+      "saves": "The volume runs on the light models.",
+      "phases": [
+        {
+          "id": "brief",
+          "who": "lead",
+          "does": "List the items and fix the format of the verdict."
+        },
+        {
+          "id": "check",
+          "who": "parts",
+          "role": "explore",
+          "count": 8,
+          "does": "One batch of items per part, up to 8 parts at once, until every item is checked.",
+          "returns": "One verdict per item, in the fixed format, with evidence."
+        },
+        {
+          "id": "recheck",
+          "who": "lead",
+          "does": "Check again only the confirmed hits; what cannot be checked is unverified, never refuted."
+        },
+        {
+          "id": "report",
+          "who": "lead",
+          "does": "Report confirmed, refuted and unverified items separately."
+        }
+      ]
+    }
+  }
+}

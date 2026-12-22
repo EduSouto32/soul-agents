@@ -11,7 +11,7 @@ export const MAX_TASK_LINES = 15;
 /** "At most 3 starting paths." */
 export const MAX_START_PATHS = 3;
 
-const PLAN_FIELDS = ["format", "objective", "check", "parts"];
+const PLAN_FIELDS = ["format", "objective", "check", "playbook", "parts"];
 const PART_FIELDS = ["id", "role", "task", "done", "files", "startPaths", "dependsOn", "review"];
 const ID_FORMAT = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -20,7 +20,7 @@ const ID_FORMAT = /^[a-z0-9]+(-[a-z0-9]+)*$/;
  *   id: string, role: string, task: string, done: string,
  *   files?: string[], startPaths?: string[], dependsOn?: string[], review?: boolean
  * }} Part
- * @typedef {{ format: number, objective: string, check: string, parts: Part[] }} Plan
+ * @typedef {{ format: number, objective: string, check: string, playbook?: string, parts: Part[] }} Plan playbook: the id of the one it follows, only for the report
  */
 
 /**
@@ -38,6 +38,10 @@ export function validatePlan(plan) {
   }
   if (!hasText(plan.objective)) errors.push("plan.objective: write the goal of the delivery");
   if (!hasText(plan.check)) errors.push("plan.check: state the project's check command (what CI would run)");
+
+  if (plan.playbook !== undefined && !(typeof plan.playbook === "string" && ID_FORMAT.test(plan.playbook))) {
+    errors.push("plan.playbook: the id of a playbook (alma.mjs playbook lists them)");
+  }
 
   if (!Array.isArray(plan.parts) || plan.parts.length === 0) {
     errors.push("plan.parts: the plan needs at least one part");

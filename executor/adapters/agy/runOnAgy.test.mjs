@@ -121,3 +121,13 @@ test("passes the signal on to the process runner", () =>
     await runOnAgy(writing, { folder, logFile, signal, processRunner: execute, readStatus: async () => "" });
     assert.equal(calls[0].signal, signal);
   }));
+
+test("reports the tokens agy gives, and null when it gives none", () =>
+  withLog(async (folder, logFile) => {
+    const reported = [];
+    const options = { folder, logFile, readStatus: async () => "", onUsage: (usage) => reported.push(usage) };
+    const stdout = JSON.stringify({ structured_output: response, usage: { input_tokens: 5, output_tokens: 2 } });
+    await runOnAgy(reading, { ...options, processRunner: fakeExecutor({ ...success, stdout }).execute });
+    await runOnAgy(reading, { ...options, processRunner: fakeExecutor(success).execute });
+    assert.deepEqual(reported, [{ costUsd: null, tokens: { input: 5, cacheRead: 0, cacheWrite: 0, output: 2 } }, null]);
+  }));

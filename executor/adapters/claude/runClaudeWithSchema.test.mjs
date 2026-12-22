@@ -56,3 +56,12 @@ test("an output error surfaces typed", async () => {
   const { execute } = fakeExecutor({ code: 2, timedOut: false, stdout: "" });
   await assert.rejects(runClaudeWithSchema(request, { folder, logFile, processRunner: execute }), AdapterOutputError);
 });
+
+test("reports what the call spent, also when claude failed", async () => {
+  const reported = [];
+  const onUsage = (usage) => reported.push(usage);
+  await runClaudeWithSchema(request, { folder, logFile, onUsage, processRunner: fakeExecutor(success).execute });
+  const failure = { code: 1, timedOut: false, stdout: JSON.stringify({ is_error: true, subtype: "error_max_turns", total_cost_usd: 0.2 }) };
+  await assert.rejects(runClaudeWithSchema(request, { folder, logFile, onUsage, processRunner: fakeExecutor(failure).execute }));
+  assert.deepEqual(reported.map((usage) => usage.costUsd), [0.5, 0.2]);
+});

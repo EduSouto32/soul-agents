@@ -46,10 +46,11 @@ The orchestrator picks the part's role; the table says who executes it. A part t
 
 **A delivery with three or more parts that change code runs through the soul-agents executor, without the owner asking.** It is the program that enforces the rules below: waves, a worktree per part, quota, backup, check and reviewer. With fewer parts, or if the project does not suit it (no Git, or a check that does not run in a fresh worktree), use the agents directly and tell the owner in one line why.
 
-1. Write the plan in `~/memory/<repo>/plans/<delivery>/plan.json` (format in the soul-agents README) and check it with `node ~/soul-agents/executor/validate.mjs <plan>`. The `check` runs only the tests of the area and installs what a fresh worktree lacks. A part does not delete files: removal is the orchestrator's job, after promoting.
+0. If the split is not obvious, choose a guide with `alma.mjs playbook`; `alma.mjs scaffold <id>` writes its first plan.
+1. Write the plan in `~/memory/<repo>/plans/<delivery>/plan.json` (format in the soul-agents README) and check it with `node ~/soul-agents/executor/validate.mjs <plan>`; `alma.mjs dry-run <plan>` also shows who runs each part now and what it may cost. The `check` runs only the tests of the area and installs what a fresh worktree lacks. A part does not delete files: removal is the orchestrator's job, after promoting.
 2. Show the owner the parts in a table and proceed. Wait for the owner's OK only if there is a one-way decision or a tax rule.
 3. With everything committed to a delivery branch, run `node ~/soul-agents/executor/run.mjs <plan>` in the background, in the repository folder. It cannot see work that is not committed.
-4. If it stopped: read the reason in the record and fix the cause before `resume.mjs`, which redoes the part from scratch. A part in `awaiting-review` belongs to the owner: `approve.mjs` only with the owner's OK.
+4. Follow it with `node ~/soul-agents/executor/alma.mjs status` (the `alma` skill). If it stopped: read the reason in the record and fix the cause before `resume.mjs`, which redoes the part from scratch. To change the split, use `alma.mjs skip` and `alma.mjs add` before resuming; a part does not see what another one answered, so write it into the new task. A part in `awaiting-review` belongs to the owner: `approve.mjs` only with the owner's OK.
 5. When it finishes: `promote.mjs` into the delivery branch, never into the main one. Then the full suite, as in "Done means proven".
 
 - **Several small executors, not one big one.** A delivery is split into parts that each deliver on their own, each assigned to one executor (`gemini` or `implementer`, see the table), with a short task of its own. What does not depend on another part runs in parallel; what does depends on it runs in sequence, with the previous result. Parallel parts never touch the same files; when the build or tests of one get in the way of the other (the same .NET project, for example), each runs in its own worktree (`isolation: "worktree"`) and the orchestrator joins them.
@@ -70,4 +71,5 @@ The orchestrator picks the part's role; the table says who executes it. A part t
 
 - When a part falls into `awaiting-review` (second failure, `NOT_PROVEN`, a response outside the format), the executor **stops and waits for the owner**: `approve.mjs <execution> <part>` joins the commit that passed the check. Without it, the delivery does not move.
 - The quota is read before each wave and applies per AI; with both at the limit, everything waits (unless the owner passes `--ignore-limit`).
+- With a budget (`run.mjs --max-calls` or `--max-cost-usd`), no new part starts once it is reached: raise it with `alma.mjs budget` and `resume.mjs`.
 - OpenCode returns `BLOCKED` at once when its free quota runs out; send the question to Gemini.

@@ -2,6 +2,7 @@
 // and with everything ready runs the full check on the integration. The base branch (the owner's main) is never touched.
 // The execution's lock stays with this process from the record to the end; the common core with the resume is in conductExecution.
 import path from "node:path";
+import { validateBudget, writeBudget } from "../control/budgetFile.mjs";
 import { validatePlan } from "../plan/validatePlan.mjs";
 import { createIntegrationBranch } from "../worktrees/createIntegrationBranch.mjs";
 import { resolveBase } from "../worktrees/resolveBase.mjs";
@@ -23,6 +24,7 @@ import { createExecutionRecord } from "./executionRecord.mjs";
  *   adapters: Record<string, Function>,
  *   base?: string, ignoreLimit?: boolean, signal?: AbortSignal,
  *   readQuota?: () => Promise<string>, now?: () => Date, generateId?: (data: Date) => string, warn?: (line: string) => void,
+ *   budget?: { maxCalls?: number | null, maxCostUsd?: number | null } | null,
  *   reviewer?: Function, reviewerTimeoutMs?: number,
  *   write?: typeof writeRecord, maxConcurrent?: number, adapterTimeoutMs?: number, checkTimeoutMs?: number, runCheck?: Function
  * }} data repoRoot and tempFolder already with the real path (realpath)
@@ -33,10 +35,11 @@ import { createExecutionRecord } from "./executionRecord.mjs";
 export async function runPlan({
   plan, repoRoot, tempFolder, executionsFolder, adapters, base = "HEAD", ignoreLimit = false, signal,
   readQuota = readQuotaDecision, now = () => new Date(), generateId = generateExecutionId, warn = () => {},
-  write, maxConcurrent, adapterTimeoutMs, checkTimeoutMs, runCheck, reviewer, reviewerTimeoutMs,
+  write, maxConcurrent, adapterTimeoutMs, checkTimeoutMs, runCheck, reviewer, reviewerTimeoutMs, budget = null,
 }) {
   const validation = validatePlan(plan);
   if (!validation.valid) throw new ExecutionError(`invalid plan: ${validation.errors.join("; ")}`);
+  if (budget) validateBudget(budget);
   checkPlanAdapters({ plan, adapters, reviewer });
   let baseSha;
   try {
@@ -49,6 +52,7 @@ export async function runPlan({
   const id = generateId(start);
   const executionFolder = path.join(executionsFolder, id);
   await writePlan(executionFolder, plan);
+  if (budget) await writeBudget(executionFolder, budget);
   return withLockedExecution(executionFolder, async () => {
     const writer = createRecordWriter({
       folder: executionFolder,

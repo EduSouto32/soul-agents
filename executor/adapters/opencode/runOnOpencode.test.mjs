@@ -287,3 +287,12 @@ test("another error on stderr does not abort: the response counts", () =>
     const result = await runOnOpencode(reading, { folder, logFile, command: "/bin/opencode", processRunner: execute, readStatus: async () => "" });
     assert.equal(result.status, "DONE");
   }));
+
+test("reports the tokens and the cost of the steps", () =>
+  withLog(async (folder, logFile) => {
+    const reported = [];
+    const step = JSON.stringify({ type: "step_finish", part: { cost: 0, tokens: { input: 7, output: 1 } } });
+    const { execute } = fakeExecutor({ ...success, stdout: `${success.stdout}\n${step}` });
+    await runOnOpencode(reading, { folder, logFile, command: "opencode", processRunner: execute, readStatus: async () => "", onUsage: (usage) => reported.push(usage) });
+    assert.deepEqual(reported, [{ costUsd: 0, tokens: { input: 7, cacheRead: 0, cacheWrite: 0, output: 1 } }]);
+  }));

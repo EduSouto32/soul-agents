@@ -37,3 +37,9 @@ test("a part failed and another stopped by quota: incomplete, code 1", () => {
 test("stopped by quota with parts only ready and pending: code 3", () => {
   assert.deepEqual(executionStatus({ ...base, stoppedByQuota: true, finalCheck: null, states: ["done", "pending"] }), { status: "stopped-by-quota", code: 3 });
 });
+
+test("the budget stops with its own code, but a failure weighs more than it", () => {
+  const data = { ...base, stoppedByBudget: true, finalCheck: null };
+  assert.deepEqual(executionStatus({ ...data, states: ["done", "pending"] }), { status: "stopped-by-budget", code: 4 });
+  assert.deepEqual(executionStatus({ ...data, states: ["failed", "pending"] }), { status: "incomplete", code: 1 });
+});

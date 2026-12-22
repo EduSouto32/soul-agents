@@ -1,0 +1,27 @@
+.flow-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin-top: var(--space-6); }
+.flow-head h2 { margin: 0; }
+.flow-head select { margin-left: var(--space-1); padding: 6px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-raised); color: var(--text); font: inherit; }
+.hint { margin: var(--space-1) 0 var(--space-3); }
+#flow { margin: 0 -12px var(--space-4); overflow-x: auto; }
+.flow-label { position: absolute; font-size: var(--size-small); line-height: 20px; }
+.flow-label.off { color: var(--text-soft); }
+.flow-phase { display: flex; flex-direction: column; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); text-align: left; overflow: hidden; }
+.flow-phase:is(.parts, .executor) { border-color: transparent; background: var(--surface-raised); }
+.flow-phase.many { overflow: visible; box-shadow: 4px 4px 0 -1px var(--surface), 4px 4px 0 0 var(--line); }
+.flow-phase:hover { border-color: var(--text-soft); }
+.flow-phase strong { font-weight: 600; line-height: 1.3; }
+.flow-who { overflow: hidden; color: var(--text-soft); font-size: 0.75rem; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.flow-phase.changed .flow-who { color: var(--warning); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.flow-does { display: -webkit-box; margin-top: var(--space-1); overflow: hidden; font-size: var(--size-small); line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.flow-phase.changed .flow-does { -webkit-line-clamp: 2; }
+.flow-question::before, .flow-question::after { content: ""; position: absolute; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.flow-question::before { inset: 0; background: var(--line); }
+.flow-question::after { inset: 1.5px; background: var(--surface); }
+.flow-question:hover::before { background: var(--text-soft); }
+.flow-question[aria-pressed="true"]::before { background: var(--work); }
+.flow-question span { position: relative; z-index: 1; display: block; max-width: 116px; margin: 0 auto; font-size: var(--size-small); font-weight: 600; line-height: 1.3; text-align: center; }
+.flow-result { display: grid; place-items: center; border: 1px solid var(--line); border-radius: 22px; font-weight: 600; }
+.flow-node.off { color: var(--text-soft); }
+.flow-node.off > * { opacity: 0.75; }
+@media (max-width: 760px) { #flow, .hint { display: none; } }
+@media (prefers-reduced-motion: reduce) { .flow-node { transition: none; } }

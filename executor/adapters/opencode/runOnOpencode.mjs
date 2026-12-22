@@ -8,6 +8,7 @@ import { attachUnrequestedFiles } from "../shared/attachUnrequestedFiles.mjs";
 import { unrequestedFiles } from "../shared/unrequestedFiles.mjs";
 import { readFolderStatus } from "../shared/readFolderStatus.mjs";
 import { roleMode } from "../shared/roleMode.mjs";
+import { readEventUsage } from "../../usage/readEventUsage.mjs";
 import { runProcess } from "../shared/runProcess.mjs";
 import { validateRecordOutsideFolder } from "../shared/validateRecordOutsideFolder.mjs";
 import { OpencodeFreeLimitError, OpencodeNotFoundError, OpencodeWriteRoleError } from "./opencodeErrors.mjs";
@@ -27,7 +28,7 @@ const REMOVAL_OPTIONS = Object.freeze({ recursive: true, force: true, maxRetries
  * @param {{ role: string, task: string, done: string, startPaths?: string[], files?: string[] }} part
  * @param {{
  *   folder: string, logFile: string, timeoutMs?: number, command?: string, signal?: AbortSignal,
- *   processRunner?: typeof runProcess, readStatus?: (folder: string) => Promise<string>,
+ *   processRunner?: typeof runProcess, onUsage?: (usage: import("../../usage/tokens.mjs").Usage | null) => void, readStatus?: (folder: string) => Promise<string>,
  *   locate?: typeof findOpencode, baseEnv?: NodeJS.ProcessEnv,
  *   profile?: import("./opencodeProfiles.mjs").OpencodeProfile,
  * }} options folder is where OpenCode reads; logFile stays outside it and keeps the full output
@@ -36,7 +37,7 @@ const REMOVAL_OPTIONS = Object.freeze({ recursive: true, force: true, maxRetries
  */
 export async function runOnOpencode(part, {
   folder, logFile, timeoutMs = READ_TIMEOUT_MS, command, signal,
-  processRunner = runProcess, readStatus = readFolderStatus,
+  processRunner = runProcess, onUsage, readStatus = readFolderStatus,
   locate = findOpencode, baseEnv = process.env, profile = PRIVATE_PROFILE,
 }) {
   const mode = roleMode(part.role);
@@ -64,6 +65,7 @@ export async function runOnOpencode(part, {
     await rm(configFolder, REMOVAL_OPTIONS);
   }
 
+  onUsage?.(readEventUsage(output.stdout));
   // OpenCode's permissions are configuration only (no system sandbox): what changed without being asked goes in the result and in the error.
   const changed = async () => unrequestedFiles(statusBefore, await readStatus(folder));
   let response;

@@ -20,13 +20,9 @@ Use it for work that splits into independent parts: a feature with screen, rule 
 
 ```mermaid
 flowchart LR
-  A[Your task] --> B[Plan: small parts]
-  B --> C[Preview: who, calls, cost]
-  C -->|you approve| D[Each part runs in its own worktree]
-  D --> E[The project's check]
-  E --> F[Review by Claude, when asked]
-  F --> G[Integration branch]
-  G -->|you promote| H[Your branch]
+  A["Your task"] --> B["Plan"] --> C["Preview"]
+  C -->|you approve| D["Parts in parallel"] --> E["Check and review"]
+  E -->|you promote| F["Your branch"]
 ```
 
 1. **Plan.** The task becomes a JSON file with small parts. Each part says what to do, when it is done, which files are its own and which parts it waits for.
@@ -171,13 +167,9 @@ Use em trabalho que dá para separar em partes independentes: uma funcionalidade
 
 ```mermaid
 flowchart LR
-  A[Sua tarefa] --> B[Plano: partes pequenas]
-  B --> C[Prévia: quem, chamadas, custo]
-  C -->|você aprova| D[Cada parte roda na sua worktree]
-  D --> E[Verificação do projeto]
-  E --> F[Revisão do Claude, quando pedida]
-  F --> G[Branch de integração]
-  G -->|você promove| H[Sua branch]
+  A["Sua tarefa"] --> B["Plano"] --> C["Prévia"]
+  C -->|você aprova| D["Partes em paralelo"] --> E["Conferência e revisão"]
+  E -->|você promove| F["Sua branch"]
 ```
 
 1. **Plano.** A tarefa vira um arquivo JSON com partes pequenas. Cada parte diz o que fazer, quando está pronta, quais arquivos são dela e por quais partes ela espera.

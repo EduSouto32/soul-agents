@@ -26,7 +26,7 @@ Isso coloca o `/alma` no Claude Code e também faz do [padrão de engenharia](#o
 
 Dentro do seu projeto, no Claude Code:
 
-1. **`/alma doctor`** diz quais IAs estão prontas. Você precisa do `claude` e do `agy` (Gemini) logados; `opencode` e `codex` são opcionais.
+1. **`/alma`** diz quais IAs estão prontas, mostra o que dá para fazer e pergunta o que você quer. Você precisa do `claude` e do `agy` (Gemini) logados; `opencode` e `codex` são opcionais.
 2. **Peça o trabalho com as suas palavras:** "divida com a alma: colocar cupom de desconto no checkout, e me mostre o plano antes".
 3. **Olhe o plano** e diga sim. Nada roda antes disso.
 4. **`/alma watch`** abre o trabalho ao vivo no navegador. `/alma stop` para tudo.
@@ -174,6 +174,8 @@ No Claude, digite depois de `/alma`, ou peça com as suas palavras. Em qualquer 
 
 | Comando | O que faz |
 |---|---|
+| **Começar** | |
+| `start` | Diz o que está pronto e o que dá para fazer, e pergunta o que você quer. Só `/alma` faz o mesmo. |
 | **Planejar** | |
 | `playbook` | Lista os jeitos prontos de dividir o trabalho, ou mostra um. |
 | `editor` | Mostra esses jeitos como fluxogramas no navegador, para ver e mudar. |

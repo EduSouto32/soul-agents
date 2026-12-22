@@ -26,7 +26,7 @@ This gives you `/alma` in Claude Code, and also makes the [engineering standard]
 
 Inside your project, in Claude Code:
 
-1. **`/alma doctor`** says which AIs are ready. You need `claude` and `agy` (Gemini) logged in; `opencode` and `codex` are optional.
+1. **`/alma`** says which AIs are ready, shows what you can do and asks what you want. You need `claude` and `agy` (Gemini) logged in; `opencode` and `codex` are optional.
 2. **Ask for the work, in your own words:** "split this with alma: add discount coupons to the checkout, and show me the plan first".
 3. **Look at the plan** and say yes. Nothing runs before that.
 4. **`/alma watch`** opens the work live in the browser. `/alma stop` stops it.
@@ -174,6 +174,8 @@ In Claude, type them after `/alma`, or ask in your own words. In any terminal: `
 
 | Command | What it does |
 |---|---|
+| **Begin** | |
+| `start` | Says what is ready and what you can do, and asks what you want. `/alma` alone does the same. |
 | **Plan** | |
 | `playbook` | Lists the ready-made ways to split work, or shows one. |
 | `editor` | Shows them as flowcharts in the browser, to look at and change. |

@@ -6,7 +6,7 @@ Alma splits a delivery across AI agents and shows what they do, what they did an
 node ~/soul-agents/executor/alma.mjs <command>
 ```
 
-In Claude, `/alma <command>`, or the same thing in your own words ("how is it going?", "stop it"): the `alma` skill picks the command. Run it inside the project's repository. `help` prints every command with its arguments; without a command, it is `status`.
+In Claude, `/alma <command>`, or the same thing in your own words ("how is it going?", "stop it"): the `alma` skill picks the command. Run it inside the project's repository. `help` prints every command with its arguments; without a command, it is `start`.
 
 Only `run` and `resume` start agents. Everything else reads, or changes only alma's own records, except `approve` and `promote`, which take work into a branch.
 
@@ -23,6 +23,12 @@ Only `run` and `resume` start agents. Everything else reads, or changes only alm
 ## Commands
 
 A command acts on the most recent execution, or on the one chosen with `use`. Those that change the parts or the notes take another one with `--in <execution>`.
+
+### Begin
+
+| Command | What it does |
+|---|---|
+| `start` | Says what is ready, shows the last execution and what you can do. In Claude, it then asks what you want. |
 
 ### Plan
 

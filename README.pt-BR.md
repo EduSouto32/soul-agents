@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./docs/assets/alma.svg" alt="" width="112">
+  <img src="./docs/assets/soul.png" alt="" width="112">
   <h1>soul-agents · alma</h1>
   <p><b>Divida uma tarefa grande entre as suas IAs e aceite só o que foi conferido.</b><br>Gemini, Claude, OpenCode e Codex trabalham em paralelo. Você aprova o plano e o resultado.</p>
   <p>

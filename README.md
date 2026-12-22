@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./docs/assets/alma.svg" alt="" width="112">
+  <img src="./docs/assets/soul.png" alt="" width="112">
   <h1>soul-agents · alma</h1>
   <p><b>Split a big task across your AI agents, and accept only what was checked.</b><br>Gemini, Claude, OpenCode and Codex work in parallel. You approve the plan and the result.</p>
   <p>

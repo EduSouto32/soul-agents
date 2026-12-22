@@ -13,7 +13,7 @@ Only `run` and `resume` start agents. Everything else reads, or changes only alm
 ## From a task to your branch
 
 1. **Choose how to split it.** `editor` shows the playbooks as flowcharts; `playbook` lists them as text.
-2. **Write the plan.** `scaffold <playbook> --to plan.json` writes the first version to fill in. The format is in the [README](../README.md#execution-plan).
+2. **Write the plan.** `scaffold <playbook> --to plan.json` writes the first version to fill in. The format is in the [execution plan](execution-plan.md).
 3. **Look before spending.** `dry-run plan.json --html` draws the plan: who takes each part, what it waits for, how many calls.
 4. **Run it.** `run plan.json --max-calls 20`.
 5. **Watch it.** `watch` shows the same drawing live; `status` says it in a few lines.
@@ -158,4 +158,4 @@ Every call to an AI goes into the record (part, attempt, who, step, time and usa
 - `<repo>.executions/<execution>/`, next to the repository: the plan, the record, the logs, the report page.
 - `~/.soul-agents/`: your preferences, modes and playbooks, and the pages of `editor` and `dry-run`. `SOUL_AGENTS_HOME` changes the place.
 
-Exit codes: 0 done, 1 unexpected failure, 2 wrong usage or refused. `run`, `resume`, `validate`, `approve`, `promote` and `usage` keep the ones of their own scripts, described in the [README](../README.md#execution-plan).
+Exit codes: 0 done, 1 unexpected failure, 2 wrong usage or refused. `run`, `resume`, `validate`, `approve`, `promote` and `usage` keep the ones of their own scripts, described in the [execution plan](execution-plan.md).

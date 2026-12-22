@@ -1,4 +1,4 @@
-// docs/alma.md is the reference of the commands, and the README lists them in English and in Portuguese: a new one has to be in all.
+// docs/alma.md is the reference of the commands, and each README lists them: a new one has to be in all.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -20,15 +20,13 @@ test("the skill's hint offers every command", () => {
   const hint = read("skills/alma/SKILL.md").match(/^argument-hint: "(.+)"/m)[1].split(" | ");
   assert.deepEqual(Object.keys({ ...COMMANDS, ...SCRIPTS }).filter((word) => !hint.includes(word) && !["mode", "doctor"].includes(word)), []);
 });
-test("the README lists every command in both languages", () => {
-  const readme = read("README.md");
-  for (const [start, end] of [["\n## Alma\n", "\n## Alma em português\n"], ["\n## Alma em português\n", "\n## What is here\n"]]) {
-    const section = readme.replaceAll("\r\n", "\n").split(start)[1].split(end)[0];
-    assert.deepEqual(Object.keys({ ...COMMANDS, ...SCRIPTS }).filter((word) => !startsRow(word, section)), [], start.trim());
-  }
-});
-test("the plans shown in the README are valid", () => {
-  const plans = [...read("README.md").matchAll(/```json\r?\n([\s\S]*?)```/g)].map(([, json]) => JSON.parse(json));
-  assert.equal(plans.length, 2);
-  for (const plan of plans) assert.deepEqual(validatePlan(plan).errors, []);
-});
+for (const file of ["README.md", "README.pt-BR.md"]) {
+  test(`${file} lists every command and every playbook`, () => {
+    const { playbooks } = JSON.parse(read("executor/playbooks/playbooks.json"));
+    assert.deepEqual(Object.keys({ ...COMMANDS, ...SCRIPTS, ...playbooks }).filter((word) => !startsRow(word, read(file))), []);
+  });
+  test(`the plan shown in ${file} is valid`, () => {
+    const [, plan] = read(file).match(/```json\r?\n([\s\S]*?)```/);
+    assert.deepEqual(validatePlan(JSON.parse(plan)).errors, []);
+  });
+}

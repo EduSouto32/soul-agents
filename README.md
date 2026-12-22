@@ -1,12 +1,233 @@
-# soul-agents
+<div align="center">
+  <img src="./docs/assets/soul.png" alt="" width="112">
+  <h1>soul-agents · alma</h1>
+  <p><b>Split a big task across your AI agents, and accept only what was checked.</b><br>Gemini, Claude, OpenCode and Codex work in parallel. You approve the plan and the result.</p>
+  <p>
+    <a href="https://github.com/EduSouto32/soul-agents/actions/workflows/tests.yml"><img alt="tests" src="https://github.com/EduSouto32/soul-agents/actions/workflows/tests.yml/badge.svg?branch=main"></a>
+    <a href="./LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7c4dff?style=flat-square"></a>
+    <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-1f9d57?style=flat-square">
+    <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-555?style=flat-square">
+  </p>
+  <p><b>English</b> · <a href="./README.pt-BR.md">Português (BR)</a></p>
+</div>
 
-One standard for all your AI agents, in any account and on any machine.
+## Install
 
-If you use several agents (Claude in more than one account, Codex, Gemini, Copilot), each keeps its own global instructions file, and each starts from zero. soul-agents is the single source: a `CLAUDE.md` with an engineering and design standard, support agents, and a script that copies all of it to every installed tool and keeps it up to date by itself.
+You need [Node 22+](https://nodejs.org) and Git.
 
-The standard here is opinionated (world-class, one responsibility per file, CQRS, features on the front end, tests alongside code). Use it as is or change it in your fork.
+```bash
+git clone https://github.com/EduSouto32/soul-agents.git ~/soul-agents
+node ~/soul-agents/install.mjs
+```
 
-## What is here
+This gives you `/alma` in Claude Code, and also makes the [engineering standard](#the-standard) of this repository the global instructions of your agents. To use a standard of your own, fork it first and clone your fork.
+
+## Getting started
+
+Inside your project, in Claude Code:
+
+1. **`/alma`** says which AIs are ready, shows what you can do and asks what you want. You need `claude` and `agy` (Gemini) logged in; `opencode` and `codex` are optional.
+2. **Ask for the work, in your own words:** "split this with alma: add discount coupons to the checkout, and show me the plan first".
+3. **Look at the plan** and say yes. Nothing runs before that.
+4. **`/alma watch`** opens the work live in the browser. `/alma stop` stops it.
+5. **`/alma report`** says what each part did and what it cost.
+6. **"Take it to my branch"** brings the result as one commit. Alma never pushes.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/drawings/how-it-works-en-dark.svg">
+    <img src="./docs/assets/drawings/how-it-works-en-light.svg" alt="You ask for discount coupons. The work becomes a plan of small parts, with who does each one, the calls and the cost. After you approve, Claude does the coupon rule, Gemini the coupon field, and OpenCode and Codex explore and back up, each part in its own copy of the project. The result goes through the project's tests and Claude's review, and enters your branch as one commit when you promote it" width="900">
+  </picture>
+</p>
+
+**When is it worth it?** When the work splits into independent parts: a feature with screen, rule and tests, a refactoring across many files, an audit. For a change of a few lines, ask your agent directly: splitting would cost more.
+
+## See it before, see it during
+
+**Before spending anything**, `dry-run --html` draws the plan: who takes each part, what waits for what and how many calls. Parts in the same wave run at the same time.
+
+<p align="center">
+  <img src="./docs/assets/screens/dry-run.png" alt="A plan with five parts in three waves: read the checkout; then the coupon rule and the admin area; then the coupon field and the docs; and a final check. Each part shows its role, the AI and the model" width="620">
+</p>
+
+**While it runs**, `watch` shows the same drawing live.
+
+<p align="center">
+  <img src="./docs/assets/screens/watch.gif" alt="The same plan running: the parts go from pending to working, checking and reviewing, and done, with the calls and the cost of each one" width="620">
+</p>
+
+<p align="center"><sub>Example data.</sub></p>
+
+## Every part is checked
+
+Each part works in its own copy of the repository (a Git worktree), so one does not get in the way of another, and only counts as ready when the project's own check passes.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/drawings/life-of-a-part-en-dark.svg">
+    <img src="./docs/assets/drawings/life-of-a-part-en-light.svg" alt="The AI works only on the files of its part. Then the project's check runs: if it fails, the part stops and resume tries again. When the plan asks, Claude reviews: a problem sends it back to be fixed once, and if it is still not right it waits for you. A ready part joins the result" width="900">
+  </picture>
+</p>
+
+## Who does what
+
+Each part has a role, and the role picks the AI:
+
+| Role | For | Who does it |
+|---|---|---|
+| `explore` | Reading and finding, without writing | Gemini and OpenCode, taking turns |
+| `front` | Screens and components | Gemini |
+| `mechanical` | CRUD, docs, simple tests, repetitive changes | Gemini |
+| `rule` | Business rules, data, integrations | Claude, always reviewed |
+| `data-tests` | Tests where an error loses data | Claude, always reviewed |
+
+The quota of each AI is read before each wave. At 80%, the next one takes over:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/drawings/quota-en-dark.svg">
+    <img src="./docs/assets/drawings/quota-en-light.svg" alt="Screens and repetitive work start on Gemini, then go to Codex, then to Claude. Exploring alternates between Gemini and OpenCode, then stays on OpenCode, then goes to Codex. Rules, data and review start on Claude and wait until its quota is back" width="900">
+  </picture>
+</p>
+
+To choose one yourself, among the ones of the role, put `"executor": "codex"` in the part.
+
+## The plan
+
+Your agent writes it for you, and you can write or change it by hand. It is a JSON file:
+
+<details>
+<summary><b>A small example: a screen that waits for the rule</b></summary>
+
+```json
+{
+  "format": 1,
+  "objective": "Discount coupons in the checkout",
+  "check": "npm test",
+  "parts": [
+    {
+      "id": "coupon-rule",
+      "role": "rule",
+      "task": "Create the rule that applies a coupon to the order total. Refuse an expired coupon.",
+      "done": "Tests cover a valid, an expired and an unknown coupon.",
+      "files": ["src/coupons/"],
+      "review": true
+    },
+    {
+      "id": "coupon-field",
+      "role": "front",
+      "task": "Add the coupon field to the checkout, with loading and error states.",
+      "done": "The total changes when a valid coupon is applied.",
+      "files": ["src/features/checkout/"],
+      "dependsOn": ["coupon-rule"]
+    }
+  ]
+}
+```
+
+| Field | What it is |
+|---|---|
+| `format` | Always `1`: the version of the plan's format. |
+| `objective` | The goal of the delivery. |
+| `check` | The command that proves the project still works. |
+| `id` | The part's name: lowercase letters, numbers and hyphens. |
+| `role` | The role, which picks the AI. |
+| `task` | What to do, in up to 15 lines. |
+| `done` | How to know it is ready. |
+| `files` | The files or folders only this part touches. Required for those that write. |
+| `startPaths` | Up to 3 paths to start reading from. Optional. |
+| `dependsOn` | The parts that must finish first. Optional. |
+| `review` | `true` for Claude to review it. Required in `rule` and `data-tests`. |
+| `executor` | The AI you want, among the ones of the role. Optional. |
+
+</details>
+
+Every rule is in [Execution plan](docs/execution-plan.md).
+
+## Playbooks
+
+Ready-made ways to split a kind of work. They guide whoever writes the plan; they do not run by themselves.
+
+| Playbook | Use it when |
+|---|---|
+| `direct` | The task is narrow and clear, up to about 3 files |
+| `plan-execute` | One feature is built in sequential steps |
+| `scout-then-build` | The code is unfamiliar: much to read, little to write |
+| `parallel-worktrees` | The modules are independent, with separate files |
+| `plan-big-execute-small` | There are up to about 10 independent things to read or check |
+| `audit-at-scale` | There are dozens or hundreds of similar items |
+| `cascade` | The change is mechanical and has an automatic check |
+| `advisor-escalation` | The task is long and mechanical, with a few hard decisions |
+| `best-of-n` | The fix is hard and important enough to pay for several attempts |
+| `review-gate` | A finished change needs a review before the main branch |
+| `complete` | Anything else: it adapts to each part |
+
+`/alma editor` opens them as flowcharts, to look at, simulate a quota and change:
+
+<p align="center">
+  <img src="./docs/assets/screens/editor.png" alt="The scout-then-build playbook as a flowchart: brief, three scouts, a question about whether two reports disagree, and the plan. A menu chooses the quota to simulate" width="820">
+</p>
+
+## Commands
+
+In Claude, type them after `/alma`, or ask in your own words. In any terminal: `node ~/soul-agents/executor/alma.mjs <command>`. Only `run` and `resume` start agents.
+
+| Command | What it does |
+|---|---|
+| **Begin** | |
+| `start` | Says what is ready and what you can do, and asks what you want. `/alma` alone does the same. |
+| **Plan** | |
+| `playbook` | Lists the ready-made ways to split work, or shows one. |
+| `editor` | Shows them as flowcharts in the browser, to look at and change. |
+| `scaffold` | Writes the first plan of a playbook. |
+| `validate` | Checks a plan and lists every error. |
+| `dry-run` | Shows who would run each part, the calls and the cost. `--html` draws it. |
+| **Run** | |
+| `run` | Runs the plan. |
+| `watch` | Shows it live in the browser. |
+| `wait` | Returns when it stops. |
+| `stop` | Stops it and keeps what is ready. |
+| `resume` | Continues one that stopped. |
+| `budget` | Shows or changes its limits, even while it runs. |
+| **Follow** | |
+| `status` | Where it stands and what to do next. |
+| `report` | What each part did and spent. `--html` opens a page. |
+| `list` | The executions of this repository. |
+| `use` | Chooses which one the next commands act on. |
+| `spend` | What the current Claude session spent. |
+| `usage` | How much of each AI's quota is used. |
+| **Decide** | |
+| `approve` | Accepts a part that waits for you. |
+| `promote` | Takes the result to your branch. |
+| `skip` | Takes parts out of a stopped execution. |
+| `add` | Puts new parts in it. |
+| `switch` | Follows another playbook from here on. |
+| `freeform` | Goes on without a playbook. |
+| `mark` | Records whether a part was worth its cost. |
+| `note` | Writes a decision into the report. |
+| `clean` | Lists old promoted executions; `--yes` deletes their records. |
+| **Set up** | |
+| `doctor` | Checks that the CLIs are installed and logged in. |
+| `models` | Which model runs each role, and the prices used. |
+| `policy` | The limits every run on this machine starts with. |
+| `mode` | How much may be delegated without asking you. |
+
+The options of each one are in the [full guide](docs/alma.md).
+
+## Good to know
+
+- **It starts off.** Nothing is delegated unless you ask. `mode` allows more, from `passive` (small units) to `max`.
+- **You set the ceiling:** `--max-calls`, `--max-cost-usd` and `--max-parallel` hold a run; `policy` sets them for all.
+- **Costs are what each AI reports.** `-` means it did not report, not that it was free. On a subscription, it is a comparison, not a bill.
+- **Safety has limits.** Each AI works under restrictions of its own, and a plan cannot point at keys or `.env` files, but this is not a wall around the whole machine. [What each one can do](docs/execution-plan.md).
+- **Your repository stays clean:** the plan, the logs and the report live in `<repo>.executions/`, next to it.
+
+## The standard
+
+soul-agents is also one engineering and design standard for all your agents. Claude in several accounts, Codex, Gemini and Copilot each keep their own instructions file; here there is a single [`CLAUDE.md`](CLAUDE.md), copied to every tool installed and kept up to date by itself. It is opinionated: change it in your fork.
+
+<details>
+<summary><b>What is in each folder</b></summary>
 
 | Folder | What it is |
 |---|---|
@@ -19,7 +240,10 @@ The standard here is opinionated (world-class, one responsibility per file, CQRS
 | `executor/` | The soul-agents' own orchestration executor: the plan format and its validator, the agent generator, direct calls to Gemini, OpenCode and Codex, and the commands that run a plan with them and Claude, with automatic review, resume, approve and promote the result. `alma.mjs` is the one entry to all of it. |
 | `install.mjs` | Prepares a new machine. |
 
-## How it looks on a machine
+</details>
+
+<details>
+<summary><b>How it looks on a machine</b></summary>
 
 ```
 ~/soul-agents/CLAUDE.md  ──────────────►  single source
@@ -35,18 +259,12 @@ The standard here is opinionated (world-class, one responsibility per file, CQRS
 
 Claude imports the files directly. Other agents cannot import, so they get a copy marked as generated, rebuilt whenever the source changes. A hand-written instructions file is never overwritten: the script warns and leaves it alone. Each generated copy carries, on its first line, a signature (hash) of its own content. A copy someone edited after generation, or an old hand-made copy of the standard (without the mark), is updated, but first the whole file is moved to `<name>.before-soul-agents-<date>-<time>`, because it may hold a hand-written passage. Every write goes through a temporary file, so a file is never left half-written. If `CLAUDE.md` is empty or too short (truncated file, half-finished merge), nothing is synced.
 
-## Use your own soul-agents
+</details>
 
-Requires Node 22+ and Git.
+<details>
+<summary><b>What the installer does, and using your own fork</b></summary>
 
-1. Fork this repository and clone your fork to `~/soul-agents`:
-
-   ```bash
-   git clone https://github.com/<you>/soul-agents.git ~/soul-agents
-   cd ~/soul-agents
-   node install.mjs
-   ```
-
+1. Fork this repository, clone your fork to `~/soul-agents` and run `node install.mjs` in it.
 2. Adjust `CLAUDE.md` to your standard, run `npm test`, and commit and push to your fork.
 
 Use **one clone only**. `install.mjs` links `~/.claude/CLAUDE.md` to the clone you ran it from. Opening Claude inside a second soul-agents clone makes `CLAUDE.md` load twice in every message (the imported one and the project's). Work in the clone the installer linked, or run the installer from the clone you want to keep and delete the other.
@@ -65,80 +283,10 @@ Orca profiles are found in each system's app data folder (`%APPDATA%` on Windows
 
 API keys stay out of here.
 
-## Execution plan
+</details>
 
-A delivery split across agents becomes a JSON plan, and the validator checks the workflow rules before any part runs:
-
-```bash
-node executor/validate.mjs plan.json
-```
-
-The full example is in `executor/plan/example.json`. Each part has `id`, `role`, `task` (up to 15 lines), `done` (the done criterion) and, depending on the role, `files` (the files or folders that belong only to it; a folder covers everything below it), `startPaths` (up to 3 paths), `dependsOn`, `review` and `executor` (to choose who runs it, among the ones of its role). The plan carries the `objective` and the project's `check`.
-
-To run a plan, inside the project repository:
-
-```
-node ~/soul-agents/executor/run.mjs plan.json [--base <ref>] [--ignore-limit] [--max-calls <n>] [--max-cost-usd <n>] [--max-parallel <n>]
-```
-
-Each wave runs up to 8 parts at once, each in its own worktree. What passes the `check` is joined on the branch `soul-agents/<execution>/_integration`; your branch changes only when you choose to promote. Who runs each part and the review are described below. The record (`execution.json`) and the logs live in `<repo>.executions/<execution>/`, next to the repository. Exit codes: 0 all ready, 1 something failed, got blocked or was interrupted, 2 wrong usage or plan refused, 3 stopped by the quota (`--ignore-limit` does not read the quota and is recorded in the record), 4 stopped by the budget.
-
-- The role says who executes, as in the table in `CLAUDE.md`: `explore` alternates in plan order between Gemini and OpenCode (without OpenCode available, it stays with Gemini); `front` and `mechanical` go to Gemini; `rule` goes to the implementer; `data-tests` goes to the tester. Codex, when it is ready, is the first reserve of `front` and `mechanical` and the second of `explore`; a part can also choose it with `executor`. Read-only parts declare no files. For `rule` and `data-tests`, where an error loses data, `review: true` is required.
-- Who runs: Gemini through `agy`, with the model fixed per mode in `executor/adapters/agy/agyModels.mjs` (Hydrogen for reading, Neon for writing); OpenCode through `opencode` in private mode (read-only, fixed private model, no terminal, writes, network or secret reads, with an isolated `XDG_CONFIG_HOME` in a temporary folder deleted at the end; no system sandbox: a change that shows in the part folder's `git status` fails the part, but a file ignored by Git or outside that folder does not show up); Codex through `codex exec`, with the model fixed in `executor/adapters/codex/codexModel.mjs`, in its own sandbox and without the owner's config (see the [alma guide](docs/alma.md#who-runs-the-parts)); and the implementer, the tester and the reviewer through `claude` in restricted mode, with only the plan's `check` and read-only git in the terminal. What Claude receives as its standard is a copy of `CLAUDE.md`, written to a temporary system folder and deleted at the end, whether it finished normally or was interrupted (if removal fails, it only warns, and the result and exit code stay as they are).
-- Automatic review, for parts with `review: true`: the reviewer reads the diff after the `check` and marks each finding as blocking or not. Only what makes the part fail its task or `done`, loses data, opens a security hole or breaks the standard in its files is blocking; improvements and requests to touch files outside its files are notes and do not fail it. `PASSED` (with or without notes) joins the part to the integration. `FAILED`, which requires a blocking finding, sends the part back once to the same executor to fix only those findings, and then goes through a re-review that judges only them and what the fix introduced. Anything else (`NOT_PROVEN`, a second failure, a response outside the format) puts the part in `awaiting-review`, with the worktree kept for you to inspect.
-- The quota is read before each wave and applies per AI. With Gemini at its limit, the `explore` parts that would go to it switch to OpenCode, then Codex, and `front` and `mechanical` switch to Codex, then the implementer (if no backup is available, the part waits). A Codex at its own limit is skipped. With Claude at its limit, `rule`, `data-tests` and any part with `review: true` wait, while the rest of Gemini and OpenCode continues. With both at the limit, everything waits, including OpenCode. Anything depending on a part pending because of the quota also waits; if some part is pending for quota reasons and the others are ready, it exits with code 3. With `--ignore-limit`, the quota is not read at all: no part waits or switches executor because of quota.
-- Each attempt records in the record `executor` (who ran it) and `switchReason` (the reason for a quota switch or unavailable OpenCode, or `null` with no switch, including the normal alternation in `explore`) when it enters `running`, and moves them to `history` if the part restarts. The backups are optional: if one cannot be set up, the executor warns and carries on without it.
-- One command at a time per run: a lock in its folder refuses a second one.
-- Waves are not written by hand: they come from `dependsOn`. Each part enters the first wave after the ones it waits for.
-- Two parts that can run together (neither waits for the other, not even indirectly) do not touch the same file, even if they fall in different waves.
-- Cycles, duplicate ids, unknown fields, absolute paths or paths with `..`, and secret files (`.env`, keys and certificates) are refused. All errors are reported at once.
-
-### One command for everything: `alma`
-
-```
-node ~/soul-agents/executor/alma.mjs <command>
-```
-
-The `alma` skill maps the owner's words to it (`/alma report`). The usual path:
-
-| Command | What it does |
-|---|---|
-| `editor` | Shows the eleven playbooks (ways to split a kind of work) as flowcharts, to choose from and change. |
-| `scaffold <playbook> --to plan.json` | Writes the first plan, to fill in. |
-| `dry-run plan.json --html` | Draws the plan before it runs: who takes each part, what waits for what, calls and cost. |
-| `run plan.json --max-calls 20` | Runs it. |
-| `watch` | The same drawing, live, in the browser. |
-| `status`, `report` | Where it stands; what each part did and spent. |
-| `skip`, `add`, `resume` | Change the plan and go on. |
-| `promote <execution> <branch>` | Takes the result to your branch. |
-
-It also stops an execution, limits it, records decisions, shows the quota and what the current session spent, checks the machine, and has modes that say how much may be delegated without asking (off by default). **[The alma guide](docs/alma.md) has every command, the pages, the playbooks and the modes.** `validate`, `run`, `resume`, `approve`, `promote` and `usage` (the quota) are the scripts described here, with the same arguments and exit codes.
-
-### Calling an AI directly
-
-For a one-off task, without a plan:
-
-```
-node ~/soul-agents/executor/call.mjs <gemini|opencode|codex> --mode <read|implement|public> --task <file> [--folder <folder>]
-```
-
-It uses the same adapters as the plan, with no other model in between. `implement` is for Gemini and Codex, and refuses the main checkout: it asks for a worktree. `public` is OpenCode-only, with a model that logs what it receives: it runs in a fresh clone of the repository, and only if the GitHub API answers 200 without credentials, or in an empty folder, to read the web. A task containing a secret of a known format is refused. The output shows the answer, the STATUS, the changed files and the record path, which lives in the system's temporary folder. Exit codes: 0 `DONE`, 1 the AI failed or did not finish, 2 wrong usage or refused before running.
-
-### Resume, approve and promote
-
-An execution is the name of its folder in `<repo>.executions/`, and the commands run in the same repository as `run.mjs`:
-
-```
-node ~/soul-agents/executor/resume.mjs <execution> [--redo <part>]... [--ignore-limit]
-node ~/soul-agents/executor/approve.mjs <execution> <part>
-node ~/soul-agents/executor/promote.mjs <execution> <branch> [--message <file>]
-```
-
-- **Resume** continues an execution that stopped due to failure, blocking, quota, interruption or a dead process, using the plan saved in it. What is ready does not run again; what failed or got blocked runs in a new worktree, and the previous attempt's worktree is kept for inspection. A part in `awaiting-review` runs again only with `--redo`. If the part already ran before, the resume reuses the last `executor` and `switchReason` recorded in the record, as long as the role still allows it, it is available and has room (without jumping the wait when both are at the limit or when review would need Claude at its limit); otherwise it chooses again by the current quota. `--ignore-limit` must be passed again on resume if you want to ignore the quota there, and it is recorded in `resumes`. With everything ready, it runs only the final `check`. The exit codes are those of `run.mjs`.
-- **Approve** is your decision on a part in `awaiting-review`: it joins the integration with exactly the commit that passed the `check`, without the loose changes in the worktree. Then `resume` carries on with the rest. Exit: 0 approved, 1 could not join, 2 refused.
-- **Promote** takes the integration of a finished execution into the checked-out branch, as one commit, with your identity and the repository's hooks. It requires a clean tree. If the branch moved since the start, the `check` runs first on the result of the join. If a hook refuses, the state goes to a stash and the tree goes back to what it was. It does not push or delete branches. Exit: 0 promoted or nothing to promote, 1 `check`, hook or infrastructure failure, 2 refused.
-
-## Changing the standard
+<details>
+<summary><b>Changing the standard</b></summary>
 
 Edit `CLAUDE.md` (or an agent in `agents/`; then run `node executor/generateAgents.mjs` to update `claude/agents/`, which `npm test` checks), run `npm test`, and commit and push. On other machines, a `git pull` in `~/soul-agents` is enough: the next Claude session spreads the change.
 
@@ -146,6 +294,10 @@ To add an agent to a machine: one line in `standards/targets.mjs`.
 
 New skill: a folder in `skills/` with a `SKILL.md`. Only what serves any project goes here; what belongs to one project stays in that project's `.claude/skills`.
 
+The drawings of this page come from `docs/assets/drawings/`: after changing one, run `node docs/assets/drawings/writeDrawings.mjs`.
+
+</details>
+
 ## License
 
-MIT. See [LICENSE](LICENSE). The playbooks are adapted from alethe-orchestrate-skill, also MIT: see [the notice](executor/playbooks/NOTICE).
+MIT. See [LICENSE](LICENSE). The playbooks are adapted from [alethe-orchestrate-skill](https://github.com/Kc1t/alethe-orchestrate-skill), also MIT ([notice](executor/playbooks/NOTICE)), whose README inspired this one. The drawings use the Patrick Hand font, under the [SIL Open Font License](docs/assets/drawings/patrick-hand.LICENSE.txt).

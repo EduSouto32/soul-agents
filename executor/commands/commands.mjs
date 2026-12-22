@@ -17,6 +17,7 @@ import { reportCommand } from "./reportCommand.mjs";
 import { scaffoldCommand } from "./scaffoldCommand.mjs";
 import { skipCommand } from "./skipCommand.mjs";
 import { spendCommand } from "./spendCommand.mjs";
+import { startCommand } from "./startCommand.mjs";
 import { statusCommand } from "./statusCommand.mjs";
 import { stopCommand } from "./stopCommand.mjs";
 import { switchCommand } from "./switchCommand.mjs";
@@ -33,7 +34,7 @@ import { watchCommand } from "./watchCommand.mjs";
  */
 /** @type {Readonly<Record<string, Command>>} */
 export const COMMANDS = Object.freeze({
-  status: statusCommand, report: reportCommand, list: listCommand, use: useCommand, wait: waitCommand, watch: watchCommand, spend: spendCommand,
+  start: startCommand, status: statusCommand, report: reportCommand, list: listCommand, use: useCommand, wait: waitCommand, watch: watchCommand, spend: spendCommand,
   budget: budgetCommand, stop: stopCommand, note: noteCommand, mark: markCommand, clean: cleanCommand,
   playbook: playbookCommand, scaffold: scaffoldCommand, "dry-run": dryRunCommand, editor: editorCommand,
   skip: skipCommand, add: addCommand, switch: switchCommand, freeform: freeformCommand,

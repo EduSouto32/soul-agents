@@ -35,8 +35,15 @@ before(async () => {
 });
 after(() => repo.clean());
 
+test("without a command it welcomes, also where there is no execution yet", async () => {
+  const { code, stdout } = await alma();
+  assert.equal(code, 0);
+  assert.match(stdout, /What do you want to do\?/);
+  assert.doesNotMatch(stdout, /Last execution/);
+});
+
 test("without executions, status refuses and list says so", async () => {
-  const { code, stderr } = await alma();
+  const { code, stderr } = await alma("status");
   assert.equal(code, 2);
   assert.match(stderr, /no executions/);
   assert.match((await alma("list")).stdout, /No executions/);
@@ -46,6 +53,7 @@ test("status and report act on the most recent execution, or on the one named", 
   await write("20260101-000000-aaaaaa", { objective: "Old." });
   await write("20260102-000000-bbbbbb", { objective: "New." });
   assert.match((await alma("status")).stdout, /New\./);
+  assert.match((await alma("start")).stdout, /Last execution here: New\./);
   assert.match((await alma("report", "20260101-000000-aaaaaa")).stdout, /Old\./);
   assert.equal(JSON.parse((await alma("report", "--json")).stdout).total.calls, 4);
 });

@@ -23,7 +23,7 @@ function runScript({ file }, args) {
   return status ?? FAILURE_CODE; // null: a signal ended it
 }
 
-async function main([typed = "status", ...args]) {
+async function main([typed = "start", ...args]) {
   const word = Object.hasOwn(ALIASES, typed) ? ALIASES[typed] : typed;
   if (["help", "--help", "-h"].includes(word)) return console.log(helpText());
   if (Object.hasOwn(SCRIPTS, word)) {

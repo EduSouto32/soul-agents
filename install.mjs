@@ -13,6 +13,7 @@ try {
   const locations = machineLocations();
   const { done, synchronization } = install(locations);
   console.log(done.length > 0 ? `\nsoul-agents installed from ${locations.soulAgents}:\n- ${done.join("\n- ")}` : `\nsoul-agents was already installed from ${locations.soulAgents}.`);
+  console.log("\nTo begin, open Claude Code in a project and type /alma");
   if (synchronization.refusal) console.log(`\nStandards: ${synchronization.refusal}`);
   else if (synchronization.warnings.length > 0) console.log(`\nStandards synced:\n- ${synchronization.warnings.join("\n- ")}`);
 } catch (error) {

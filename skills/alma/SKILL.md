@@ -1,7 +1,7 @@
 ---
 name: alma
-description: Runs the soul-agents commands for work split across agents - status, report, list, usage, spend, budget, stop, mark, clean, playbooks, plan preview, validate, run, resume, skip or add parts, approve, promote and delegation modes. Use when the owner types /alma or asks, in words, how an execution is going, what it did or cost, what this session spent, how much quota is left, to stop, limit, change, resume or promote an execution, to choose a playbook, or to turn a delegation mode on or off. Never use it to start agents on your own.
-argument-hint: "status | report | list | usage | spend | budget | stop | mark | note | clean | playbook | scaffold | editor | dry-run | watch | validate | run | resume | skip | add | switch | freeform | approve | promote | save | balanced | max | passive | freestyle | careful | on | always | off | setup | models | policy | use | wait | help"
+description: Runs the soul-agents commands for work split across agents - status, report, list, usage, spend, budget, stop, mark, clean, playbooks, plan preview, validate, run, resume, skip or add parts, approve, promote and delegation modes. Use when the owner types /alma or asks, in words, how an execution is going, what it did or cost, what this session spent, how much quota is left, to stop, limit, change, resume or promote an execution, to choose a playbook, or to turn a delegation mode on or off. Also when the owner asks what alma can do or how to begin. Never use it to start agents on your own.
+argument-hint: "start | status | report | list | usage | spend | budget | stop | mark | note | clean | playbook | scaffold | editor | dry-run | watch | validate | run | resume | skip | add | switch | freeform | approve | promote | save | balanced | max | passive | freestyle | careful | on | always | off | setup | models | policy | use | wait | help"
 ---
 
 # Alma
@@ -12,12 +12,23 @@ One entry for the soul-agents executor. Run it in the repository's folder:
 node ~/soul-agents/executor/alma.mjs <command> [...]
 ```
 
-`help` prints every command with its arguments. Without a command, it is `status`. Without an execution, it acts on the most recent one.
+`help` prints every command with its arguments. Without a command, it is `start`. Without an execution, it acts on the most recent one.
+
+## Welcoming the owner
+
+For `/alma` with nothing after it, `/alma start`, or "what can alma do", run `start` and then:
+
+1. In the owner's language, say in one line what is ready and what has to be fixed. If an execution is running or waiting for them, say so first.
+2. Ask what they want to do, offering the goals `start` lists. Use your tool for asking questions, if you have one; otherwise a short numbered list. Then wait: do not choose for them.
+3. Do what they chose, asking only for what is missing. To split a task: ask for the task, pick a playbook (see below), write the plan, show the `dry-run` and wait for their yes before `run`.
+
+Words after `/alma` that are not a command are a request: go straight to it, without the welcome.
 
 ## From the owner's words to the command
 
 | The owner says | Command |
 |---|---|
+| what can you do, how do I begin | `start`, as above |
 | how is it going, where did we stop | `status` |
 | what did it do, how much did it cost | `report`; as a page, `report --html` |
 | which executions are there; work on that one | `list`; `use <execution>` |
